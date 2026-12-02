@@ -284,9 +284,12 @@ services:
   #
   # `NETWORK: mainnet` makes the node resolve its own bootnodes, registry address
   # and snapshot URLs from the published network config — no contract addresses
-  # are configured here. The RPC port is not published; sibling compose services
-  # reach it as http://aztec-node-mainnet:8080. P2P is published and must be
-  # opened in terraform/hetzner.tf.
+  # are configured here. Sibling compose services reach the RPC as
+  # http://aztec-node-mainnet:8080. The RPC is also published on the host's
+  # tailnet address only (AZTEC_NODE_RPC_BIND, rendered by Ansible; 127.0.0.1
+  # when unset), used by the observability VM for read-only calls. The admin
+  # port 8880 is never published. P2P is published and must be opened in
+  # terraform/hetzner.tf.
   aztec-node-mainnet:
     image: ${AZTEC_NODE_IMAGE_MAINNET:-azteclabs/aztec:6.0.0@sha256:59b10cc8e89bb9226db1f771a5abbe5d5f8d71483c00c7472187e6ddc7adab8d}
     container_name: dashtec-aztec-node-mainnet
@@ -295,6 +298,7 @@ services:
     ports:
       - "${AZTEC_NODE_P2P_PORT_MAINNET:-40400}:${AZTEC_NODE_P2P_PORT_MAINNET:-40400}/tcp"
       - "${AZTEC_NODE_P2P_PORT_MAINNET:-40400}:${AZTEC_NODE_P2P_PORT_MAINNET:-40400}/udp"
+      - "${AZTEC_NODE_RPC_BIND:-127.0.0.1}:8080:8080/tcp"
     environment:
       NETWORK: mainnet
       ETHEREUM_HOSTS: ${AZTEC_NODE_ETHEREUM_HOSTS_MAINNET}
@@ -450,6 +454,8 @@ services:
     ports:
       - "${AZTEC_NODE_P2P_PORT_TESTNET:-40500}:${AZTEC_NODE_P2P_PORT_TESTNET:-40500}/tcp"
       - "${AZTEC_NODE_P2P_PORT_TESTNET:-40500}:${AZTEC_NODE_P2P_PORT_TESTNET:-40500}/udp"
+      # RPC on the tailnet address only; see aztec-node-mainnet.
+      - "${AZTEC_NODE_RPC_BIND:-127.0.0.1}:8090:8080/tcp"
     environment:
       NETWORK: testnet
       ETHEREUM_HOSTS: ${AZTEC_NODE_ETHEREUM_HOSTS_TESTNET}
