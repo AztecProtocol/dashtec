@@ -60,9 +60,11 @@ resource "hcloud_firewall" "host" {
     }
   }
 
-  # The Aztec node JSON-RPC (:8080) is deliberately NOT published to the host and
-  # has no rule here: sibling compose services reach it on the compose network as
-  # http://aztec-node-<network>:8080.
+  # The Aztec node JSON-RPC has no rule here and must never get one. Sibling
+  # compose services reach it on the compose network as
+  # http://aztec-node-<network>:8080. It is also published on the host's tailnet
+  # address only (8080 mainnet, 8090 testnet), which tailnet traffic reaches
+  # without a public inbound rule; the tailnet ACL decides who may connect.
 
   # No public SSH rule: administration is over Tailscale SSH (WireGuard tailnet),
   # which is established by outbound connections and needs no inbound port.

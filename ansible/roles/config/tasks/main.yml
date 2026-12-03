@@ -63,6 +63,22 @@
          | map(attribute='content') | map('b64decode') | map('from_json'))) }}
   no_log: true
 
+- name: Read this host's tailnet IPv4 (bind address for the node RPC ports)
+  ansible.builtin.command: tailscale ip -4
+  register: dashtec_tailnet_ip_cmd
+  changed_when: false
+
+- name: The tailnet IPv4 is a Tailscale CGNAT address
+  ansible.builtin.assert:
+    # 100.64.0.0/10 (Tailscale CGNAT range); no ansible.utils, builtin only.
+    that: dashtec_tailnet_ip_cmd.stdout_lines | first | default('') is match('^100\\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\\.[0-9]+\\.[0-9]+$')
+    fail_msg: "tailscale ip -4 did not return a 100.64.0.0/10 address; refusing to publish the node RPC."
+    quiet: true
+
+- name: Keep the tailnet IPv4 for the root .env
+  ansible.builtin.set_fact:
+    dashtec_tailnet_ipv4: "{{ dashtec_tailnet_ip_cmd.stdout_lines | first }}"
+
 - name: Render the root .env (compose interpolation vars)
   # Must run before the aztec_node role: docker compose reads this file for the
   # AZTEC_NODE_* variables the node services interpolate.

@@ -42,6 +42,23 @@
     state: present
     update_cache: true
 
+# The node RPC ports are published on the tailnet address. At boot Docker can
+# start before tailscaled has assigned it, and a bind to a missing address
+# fails. Non-local bind lets the bind succeed; traffic flows once the address
+# exists. Trade-off: host-wide, so a host process that binds a wrong IPv4
+# address no longer fails with an error. Container namespaces keep the default.
+- name: Allow binds to an address that is not assigned yet (tailnet at boot)
+  ansible.builtin.copy:
+    dest: /etc/sysctl.d/60-dashtec-nonlocal-bind.conf
+    content: "net.ipv4.ip_nonlocal_bind = 1\n"
+    mode: "0644"
+  register: dashtec_nonlocal_bind
+
+- name: Apply the sysctl now
+  ansible.builtin.command: sysctl -p /etc/sysctl.d/60-dashtec-nonlocal-bind.conf
+  when: dashtec_nonlocal_bind.changed
+  changed_when: true
+
 - name: Enable and start Docker
   ansible.builtin.systemd:
     name: docker

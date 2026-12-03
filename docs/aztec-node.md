@@ -27,9 +27,26 @@ Same Hetzner host as the rest of the stack, as two docker-compose services:
 | `aztec-node-mainnet` | `mainnet` | `http://aztec-node-mainnet:8080` | 40400 TCP+UDP | 8g |
 | `aztec-node-testnet` | `testnet` | `http://aztec-node-testnet:8080` | 40500 TCP+UDP | 6g |
 
-The RPC port is deliberately **not** published to the host. Only sibling compose
-services reach it, over the compose network — `dashtec_default`, from the
-project name pinned at the top of `docker-compose.yml`.
+Sibling compose services reach the RPC over the compose network —
+`dashtec_default`, from the project name pinned at the top of
+`docker-compose.yml`.
+
+The RPC is also published on the host's **tailnet address only**: mainnet on
+port 8080, testnet on port 8090. Ansible reads the address with `tailscale ip -4`
+and writes it to `AZTEC_NODE_RPC_BIND` in the root `.env`; without it the ports
+bind to `127.0.0.1`. The tailnet ACL (in `AztecProtocol/foundation-iac`) must
+allow only the observability VM, and only on these two ports
+(`tag:dashtec:8080,8090`), besides the admins who already reach every port.
+Never grant `tag:dashtec:*`: Postgres, Redis and the other published services
+are reachable on the tailnet address too. Port 8080 serves the full public node
+API (the admin API on 8880 is never published); the observability VM uses it
+for read-only calls such as `node_getValidatorsStats`. The RPC is never bound to
+`0.0.0.0`.
+
+`net.ipv4.ip_nonlocal_bind=1` (roles/docker) lets Docker bind the tailnet
+address at boot before tailscaled has assigned it. If the host is registered on
+the tailnet again and gets a new address, run the playbook again: the ports stay
+bound to the old address until then.
 
 Resist renaming that network to something tidier. Doing so leaves every
 already-running container on the old `dashtec_default` while only freshly created
