@@ -5,6 +5,7 @@ import { StatusDisplay } from './display/StatusDisplay.js';
 import { BlockProposedMaterializer, ProofVerifiedMaterializer } from './materializers/blocks.js';
 import { ProposerVoteMaterializer, PayloadSubmittableMaterializer, PayloadSubmittedMaterializer } from './materializers/governance.js';
 import { StakedWithProviderMaterializer, ProviderQueueDripMaterializer } from './materializers/staking-events.js';
+import { ProviderTakeRateChangeMaterializer } from './materializers/provider-take-rate-change.js';
 import { TallyVoteCastMaterializer, TallyRoundExecutedMaterializer, SlashSlashedMaterializer } from './materializers/tally-slashing.js';
 import { ValidatorMaterializer } from './materializers/validator.js';
 import { ValidatorQueueMaterializer } from './materializers/validator-queue.js';
@@ -60,6 +61,7 @@ function createMaterializers(): BaseMaterializer[] {
     new ValidatorMaterializer(),
     new ValidatorQueueMaterializer(),
     new ProviderMaterializer(),
+    new ProviderTakeRateChangeMaterializer(),
     new ProviderAttesterMaterializer(),
     new ProviderValidatorListMaterializer(),
   ];
