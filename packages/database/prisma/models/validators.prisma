@@ -60,8 +60,9 @@ model ValidatorAttestation {
 
   @@unique([slot_number, validator_address, rollup_address], name: "composite_attestation_key")
   @@index([slot_number])
+  // Last N duties per sequencer (provider page): index-only walk per sequencer, newest first.
+  @@index([validator_address, rollup_address, slot_number(sort: Desc)])
   @@index([epoch_number])
-  @@index([validator_address])
   @@index([rollup_address])
 }
 
