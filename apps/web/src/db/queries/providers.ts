@@ -48,6 +48,9 @@ export function createProvidersWithAttestersQuery(options?: {
     case 'createdAt':
       orderByClause = Prisma.sql`p.timestamp`;
       break;
+    case 'takeRate':
+      orderByClause = Prisma.sql`p."providerTakeRate"`;
+      break;
     default:
       orderByClause = Prisma.sql`total_attesters`;
   }
