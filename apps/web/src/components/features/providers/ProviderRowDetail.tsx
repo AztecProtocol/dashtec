@@ -18,6 +18,9 @@ import {
   InformationCircleIcon
 } from '@heroicons/react/24/outline';
 import { Tooltip } from '@/components/ui/Tooltip';
+import Link from 'next/link';
+import { useProviderViewParams } from '@/hooks/useProviderViewParams';
+import { formatPct, WINDOW_LABEL } from '@/utils/providerInsights';
 
 interface ProviderRowDetailProps {
   providerIdentifier: string;
@@ -29,7 +32,8 @@ interface ProviderRowDetailProps {
 export const ProviderRowDetail: React.FC<ProviderRowDetailProps> = ({ providerIdentifier }) => {
   const { networkConfig: config } = useApp();
   const { rollupParam } = useRollupFilter();
-  const { data: provider, isLoading, error } = useProviderDetail(providerIdentifier, 30, rollupParam);
+  const view = useProviderViewParams();
+  const { data: provider, isLoading, error } = useProviderDetail(providerIdentifier, 30, rollupParam, { window: view.window });
 
   const {
     expandedRow,
@@ -118,8 +122,12 @@ export const ProviderRowDetail: React.FC<ProviderRowDetailProps> = ({ providerId
             </div>
             <div>
               <div className="text-xs text-slate-500 dark:text-slate-400 font-light">Attestation Rate</div>
-              <div className="text-xl font-bold text-green-600 dark:text-green-400">{provider.attestationRate}%</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">{provider.attestationsSuccessful}/{provider.attestationsSuccessful + provider.attestationsMissed}</div>
+              <div className="text-xl font-bold text-green-600 dark:text-green-400">{provider.performance ? formatPct(provider.performance.attestationRate) : `${provider.attestationRate}%`}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {provider.performance
+                  ? `${provider.performance.attestationsSuccessful}/${provider.performance.attestationsSuccessful + provider.performance.attestationsMissed}`
+                  : `${provider.attestationsSuccessful}/${provider.attestationsSuccessful + provider.attestationsMissed}`}
+              </div>
             </div>
           </div>
         </div>
@@ -137,12 +145,28 @@ export const ProviderRowDetail: React.FC<ProviderRowDetailProps> = ({ providerId
                   <InformationCircleIcon className="h-3 w-3 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 cursor-help" />
                 </Tooltip>
               </div>
-              <div className="text-xl font-bold text-blue-600 dark:text-blue-400">{provider.blockSuccessRate}%</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">{provider.checkpointsSuccessful}/{provider.checkpointsSuccessful + (provider.checkpointsMissed || 0) + provider.blocksMissed}</div>
+              <div className="text-xl font-bold text-blue-600 dark:text-blue-400">{provider.performance ? formatPct(provider.performance.proposalRate) : `${provider.blockSuccessRate}%`}</div>
+              <div className="text-xs text-slate-500 dark:text-slate-400">
+                {provider.performance
+                  ? `${provider.performance.missedProposals} missed of ${provider.performance.proposerDuties}`
+                  : `${provider.checkpointsSuccessful}/${provider.checkpointsSuccessful + (provider.checkpointsMissed || 0) + provider.blocksMissed}`}
+              </div>
             </div>
           </div>
         </div>
       </div>
+
+      {provider.performance && (
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <span>Last {WINDOW_LABEL[view.window]}.</span>
+          <Link
+            href={view.hrefWithView(`/providers/${encodeURIComponent(providerIdentifier)}`)}
+            className="font-medium text-brand-violet dark:text-accent-purple-light hover:underline"
+          >
+            Open provider page →
+          </Link>
+        </div>
+      )}
 
       {/* Sequencers Table */}
       <div>
