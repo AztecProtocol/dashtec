@@ -25,6 +25,8 @@ const configSchema = z.object({
   GSE_CONTRACT_ADDRESS: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
   STAKING_REGISTRY_CONTRACT_ADDRESS: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
   REGISTRY_CONTRACT_ADDRESS: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
+  // The rollups' fee asset: sequencer and prover rewards leave a rollup as its transfers.
+  FEE_ASSET_CONTRACT_ADDRESS: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
   START_BLOCK: z.string().transform(Number).default('0'),
   // Optional per-contract overrides. Contracts that survive a rollup upgrade
   // must keep indexing from their own deployment, not the new rollup's.

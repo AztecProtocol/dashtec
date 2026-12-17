@@ -22,6 +22,7 @@ const envMap = {
   'GSE_CONTRACT_ADDRESS': config.contracts.gseAddress,
   'STAKING_REGISTRY_CONTRACT_ADDRESS': config.contracts.stakingRegistryAddress,
   'REGISTRY_CONTRACT_ADDRESS': config.contracts.registryAddress,
+  'FEE_ASSET_CONTRACT_ADDRESS': config.contracts.feeAssetAddress,
 
   '#ponder': 'Ponder Configuration',
   'DATABASE_SCHEMA': config.ponder.databaseSchema,

@@ -18,6 +18,7 @@ import { FailedDepositLifecycleMaterializer } from './materializers/failed-depos
 import { QueuedLifecycleMaterializer } from './materializers/queued-lifecycle.js';
 import { WithdrawInitiatedLifecycleMaterializer } from './materializers/withdraw-initiated-lifecycle.js';
 import { WithdrawFinalizedLifecycleMaterializer } from './materializers/withdraw-finalized-lifecycle.js';
+import { RollupAssetTransferMaterializer } from './materializers/rollup-asset-transfer.js';
 import { StakeHistoryMaterializer } from './materializers/stake-history.js';
 import { ValidatorRollupMaterializer } from './materializers/validator-rollup.js';
 import type { BaseMaterializer } from './materializers/base.js';
@@ -34,6 +35,7 @@ function createMaterializers(): BaseMaterializer[] {
     new CanonicalRollupUpdatedMaterializer(),
     new StakedWithProviderMaterializer(),
     new ProviderQueueDripMaterializer(),
+    new RollupAssetTransferMaterializer(),
 
     // Group A.1: Validator lifecycle event archives
     new DepositLifecycleMaterializer(),
