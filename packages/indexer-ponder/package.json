@@ -14,7 +14,8 @@
     "build": "ponder codegen",
     "prune": "ponder db prune",
     "typecheck": "tsc --noEmit",
-    "clean": "rm -rf .ponder generated node_modules"
+    "clean": "rm -rf .ponder generated node_modules",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@dashtec/database": "workspace:*",

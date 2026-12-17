@@ -568,3 +568,22 @@ export const checkpointInvalidated = onchainTable('checkpoint_invalidated', (t) 
 }));
 
 
+
+/**
+ * RollupAssetTransfer - fee asset Transfer sent by a rollup
+ * Covers sequencer and prover reward claims and the fee burn; sender is the rollup.
+ */
+export const rollupAssetTransfer = onchainTable('rollup_asset_transfer', (t) => ({
+  id: t.text().primaryKey(),
+  rollup_address: t.hex().notNull(),
+  recipient_address: t.hex().notNull(),
+  token_address: t.hex().notNull(),
+  amount: t.bigint().notNull(),
+  tx_hash: t.hex().notNull(),
+  block_number: t.bigint().notNull(),
+  log_index: t.integer().notNull(),
+  timestamp: t.bigint().notNull(),
+}), (table) => ({
+  recipientAddressIdx: index().on(table.recipient_address),
+  blockNumberIdx: index().on(table.block_number),
+}));
