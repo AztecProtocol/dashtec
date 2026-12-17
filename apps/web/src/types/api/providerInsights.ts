@@ -98,3 +98,27 @@ export interface NetworkWindowSummary {
   coverage: WindowCoverage;
   activeSequencers: number;
 }
+
+/** Reward totals of a provider's sequencers on one rollup, in AZTEC wei. No rates, no yield. */
+export interface ProviderRewards {
+  /** label of the rollup the totals are for (V6, ...) */
+  rollupLabel?: string;
+  /** coinbases the sequencers proposed with on the rollup */
+  coinbases: number;
+  /** claimed + unclaimed */
+  earned: string;
+  /** fee asset the rollup sent to those coinbases */
+  claimed: string;
+  /** live from the rollup */
+  unclaimed: string;
+  /** per coinbase: a split's fixed rate, or the provider's rate in force at each proposal */
+  commission: string;
+}
+
+/** L1 gas the provider's sequencers paid for proposal transactions in the window, in ETH wei. */
+export interface ProviderL1Gas {
+  gasWei: string;
+  proposals: number;
+  perProposalWei: string | null;
+  perActiveSequencerWei: string | null;
+}

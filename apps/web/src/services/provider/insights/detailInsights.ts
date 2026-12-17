@@ -23,9 +23,13 @@ import type { DutyMark, ProviderLifecycle, SlashEvent } from '@/types/api/provid
 import { dailyTrend, dutyMark, toWindowPerformance } from './math';
 import { networkSummary, providerFlags, providerWindowPerformance, sumsFromRow, type WindowContext } from './listInsights';
 import { getTakeRateHistory } from './takeRateHistory';
+import { getProviderL1Gas, getProviderRewards } from './rewards';
 import { getExitableAt } from '@/services/validator/exitReadiness';
 import { VALIDATOR_STATUS } from '@/utils/constants';
 import { getRollupRegistry } from '@/services/rollupRegistry';
+import { createLogger, serializeError } from '@dashtec/shared-utils';
+
+const logger = createLogger('service:provider-detail-insights');
 
 const RECENT_DUTIES = 24;
 
@@ -45,12 +49,13 @@ const STATUS_KEY: Record<string, keyof Pick<ProviderLifecycle, 'active' | 'exiti
   None: 'exited',
 };
 
-/** Adds the provider-view fields (window, rates, flags, trend, lifecycle, slashes, commission) to a provider detail. */
+/** Adds the provider-view fields (window, rates, flags, trend, lifecycle, slashes, commission, rewards, L1 gas) to a provider detail. */
 export async function enrichProviderDetail(detail: ProviderDetail, ctx: WindowContext, isActiveRollup: boolean): Promise<ProviderDetail> {
   const id = detail.identifier;
   const attesters = detail.attesters.map((a) => a.address.toLowerCase());
 
-  const [perfMap, aggregates, ownEpochs, netEpochs, statusRows, slashRows, seqSums, dutyRows, splits, takeRateHistory] = await Promise.all([
+  const activeCount = detail.attesters.filter((a) => a.status === VALIDATOR_STATUS.ACTIVE).length;
+  const [perfMap, aggregates, ownEpochs, netEpochs, statusRows, slashRows, seqSums, dutyRows, splits, takeRateHistory, rewards, l1Gas] = await Promise.all([
     providerWindowPerformance(ctx, [id]),
     prisma.$queryRaw<NetworkAggregatesRow[]>(createNetworkAggregatesQuery({ rollupAddresses: [ctx.rollup], isActiveRollup })),
     prisma.$queryRaw<EpochSumsRow[]>(createProviderEpochSumsQuery(ctx.rollup, ctx.fromEpoch, ctx.toEpoch, id)),
@@ -64,6 +69,18 @@ export async function enrichProviderDetail(detail: ProviderDetail, ctx: WindowCo
       : Promise.resolve([]),
     prisma.$queryRaw<SplitRow[]>(createSplitContractsQuery(id)),
     getTakeRateHistory(id),
+    // A failure here leaves out only these cards, not the rest of the provider view.
+    getProviderRewards(ctx.rollup, id).catch((error: unknown) => {
+      logger.warn('Provider rewards failed', { provider: id, error: serializeError(error) });
+      return null;
+    }),
+    // Proposal costs are collected for the active rollup only.
+    (isActiveRollup ? getProviderL1Gas(ctx.rollup, ctx.fromEpoch, ctx.toEpoch, attesters, activeCount) : Promise.resolve(null)).catch(
+      (error: unknown) => {
+        logger.warn('Provider L1 gas failed', { provider: id, error: serializeError(error) });
+        return null;
+      },
+    ),
   ]);
 
   // Exiting sequencers: when their withdrawal can be finalized (live from their own rollup).
@@ -120,6 +137,8 @@ export async function enrichProviderDetail(detail: ProviderDetail, ctx: WindowCo
     lifecycle,
     slashEvents,
     takeRateHistory,
+    rewards: rewards ? { ...rewards, rollupLabel: rollupLabel.get(ctx.rollup) ?? ctx.rollup.slice(0, 8) } : null,
+    l1Gas: l1Gas?.provider ?? null,
     attesters: detail.attesters.map((a) => {
       const key = a.address.toLowerCase();
       const marks = (dutiesBy.get(key) ?? [])
@@ -132,6 +151,7 @@ export async function enrichProviderDetail(detail: ProviderDetail, ctx: WindowCo
         recentDuties: marks,
         splitContract: splitBy.get(key) ?? null,
         exitableAt: exitableAt.get(key),
+        l1GasWei: l1Gas ? (l1Gas.bySequencer.get(key)?.feeWei ?? '0') : null,
       };
     }),
   };

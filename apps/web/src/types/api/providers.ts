@@ -15,6 +15,8 @@ import type {
   EpochDuties,
   DutyMark,
   NetworkWindowSummary,
+  ProviderRewards,
+  ProviderL1Gas,
 } from './providerInsights';
 
 /**
@@ -93,6 +95,8 @@ export interface ProviderAttester {
   splitContract?: string | null;
   /** Exiting only: unix seconds from which the withdrawal can be finalized (live from the rollup). */
   exitableAt?: number;
+  /** Active rollup only: ETH wei paid for this sequencer's proposals in the window. */
+  l1GasWei?: string | null;
 }
 
 /**
@@ -134,6 +138,10 @@ export interface ProviderDetail {
   lifecycle?: ProviderLifecycle;
   slashEvents?: SlashEvent[];
   takeRateHistory?: TakeRateChange[];
+  /** Selected rollup, since the first proposal. Null when there is nothing to show or the live read failed. */
+  rewards?: ProviderRewards | null;
+  /** Active rollup only, selected window. */
+  l1Gas?: ProviderL1Gas | null;
 }
 
 /**
