@@ -79,3 +79,21 @@ model L2ProofVerified {
   @@index([prover_id, transaction_gas, transaction_gas_price], name: "idx_prover_gas")
   @@index([rollup_address])
 }
+
+// Fee asset transfers sent by a rollup: sequencer and prover reward claims and
+// the fee burn. Rewards have no claim event, so these rows are the claim record.
+model RollupAssetTransfer {
+  id                String  @id
+  rollup_address    String  @db.Char(42)
+  recipient_address String  @db.Char(42)
+  token_address     String  @db.Char(42)
+  amount            Decimal @db.Decimal(78, 0)
+  block_number      BigInt
+  log_index         Int
+  transaction_hash  String  @db.Char(66)
+  timestamp         BigInt
+
+  @@unique([transaction_hash, log_index], name: "unique_rollup_asset_transfer_tx_log")
+  @@index([recipient_address])
+  @@index([rollup_address, block_number])
+}
