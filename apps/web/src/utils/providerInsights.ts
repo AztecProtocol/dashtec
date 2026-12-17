@@ -94,3 +94,12 @@ export function epochTone(done: number, total: number): EpochTone {
   if (share >= 0.9) return 'warn';
   return 'bad';
 }
+
+/** ETH amount from wei, fixed digits, no conversion to any currency. */
+export function formatEth(wei: string | null | undefined, digits = 4): string {
+  if (wei === null || wei === undefined) return '—';
+  const value = BigInt(wei);
+  const whole = value / WEI_PER_ETH;
+  const fraction = ((value % WEI_PER_ETH) * 10n ** BigInt(digits)) / WEI_PER_ETH;
+  return `${whole.toString()}.${fraction.toString().padStart(digits, '0')} ETH`;
+}

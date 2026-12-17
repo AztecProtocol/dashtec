@@ -8,7 +8,7 @@ import { formatBalance } from '@/utils/formatters';
 import { isReadyToFinalize, READY_TO_FINALIZE_LABEL, readyToFinalizeHint } from '@/utils/exitReadiness';
 import { AttesterDetail } from '../AttesterDetail';
 import { SortableHeader, type SortDirection, type SortField } from '../AttesterTableDense';
-import { formatPct, rateTone, RATE_TONE_CLASS } from '@/utils/providerInsights';
+import { formatEth, formatPct, rateTone, RATE_TONE_CLASS } from '@/utils/providerInsights';
 import type { WindowPerformance } from '@/types/api/providerInsights';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -47,9 +47,9 @@ function DutyStrip({ attester }: { attester: ProviderAttester }) {
 }
 
 function toCsv(rows: ProviderAttester[]): string {
-  const header = 'sequencer,status,balance_wei,split_contract,attestation_rate,proposal_rate,missed_proposals';
+  const header = 'sequencer,status,balance_wei,split_contract,attestation_rate,proposal_rate,missed_proposals,l1_gas_wei';
   const lines = rows.map((r) =>
-    [r.address, r.status, r.balance ?? '', r.splitContract ?? '', r.windowPerformance?.attestationRate ?? '', r.windowPerformance?.proposalRate ?? '', r.windowPerformance?.missedProposals ?? ''].join(','),
+    [r.address, r.status, r.balance ?? '', r.splitContract ?? '', r.windowPerformance?.attestationRate ?? '', r.windowPerformance?.proposalRate ?? '', r.windowPerformance?.missedProposals ?? '', r.l1GasWei ?? ''].join(','),
   );
   return [header, ...lines].join('\n');
 }
@@ -85,7 +85,9 @@ export function SequencerInsightsTable({
   epochLimit: number;
 }) {
   const statusColors = useStatusColors(STATUSES);
-  const colSpan = 8;
+  // L1 gas exists for the active rollup only.
+  const hasGas = allAttesters.some((a) => a.l1GasWei != null);
+  const colSpan = hasGas ? 9 : 8;
   const sortProps = { sortField, sortDirection, onSort };
   const download = () => {
     const blob = new Blob([toCsv(allAttesters)], { type: 'text/csv' });
@@ -115,6 +117,9 @@ export function SequencerInsightsTable({
               <SortableHeader field="blockSuccessRate" {...sortProps} align="right">
                 <span className="inline-flex items-center gap-1">Proposals <InfoTip text="Checkpoints that landed / proposer slots in the selected window. One sequencer gets few slots, so a single miss moves its rate a lot." /></span>
               </SortableHeader>
+              {hasGas && (
+                <th className="px-3 py-2 text-right"><span className="inline-flex items-center gap-1">L1 gas <InfoTip text="ETH this sequencer paid for its proposal transactions on L1 in the selected window." /></span></th>
+              )}
               <th className="px-3 py-2 text-left"><span className="inline-flex items-center gap-1">Recent duties <InfoTip text="Last 24 duties, oldest left. Short bar = attestation, tall bar = proposal. Red = missed. Green tall bar = valid proposal that did not land on L1 for a reason that is not the proposer's fault (not counted as missed)." /></span></th>
               <th className="px-3 py-2 text-left"><span className="inline-flex items-center gap-1">Split contract <InfoTip text="The coinbase split contract registered for this sequencer's delegation." /></span></th>
               <th className="w-8" aria-hidden />
@@ -166,6 +171,7 @@ export function SequencerInsightsTable({
                       <span className="text-slate-400">—</span>
                     )}
                   </td>
+                  {hasGas && <td className="px-3 py-2 text-right tabular-nums text-xs whitespace-nowrap">{formatEth(a.l1GasWei, 5)}</td>}
                   <td className="px-3 py-2"><DutyStrip attester={a} /></td>
                   <td className="px-3 py-2 font-mono text-xs" onClick={(e) => e.stopPropagation()}>
                     {a.splitContract ? (

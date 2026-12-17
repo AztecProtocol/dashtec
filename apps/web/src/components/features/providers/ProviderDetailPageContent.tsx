@@ -38,6 +38,8 @@ import { LifecycleStrip } from './insights/LifecycleStrip';
 import { SequencerInsightsTable } from './insights/SequencerInsightsTable';
 import { SlashEventsCard } from './insights/SlashEventsCard';
 import { CommissionHistoryCard } from './insights/CommissionHistoryCard';
+import { RewardsCard } from './insights/RewardsCard';
+import { L1GasCard } from './insights/L1GasCard';
 
 interface ProviderDetailPageContentProps {
   identifier: string;
@@ -729,6 +731,13 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
                 showingText={`Showing ${queueStartIndex + 1}-${Math.min(queueEndIndex, sortedQueued.length)} of ${sortedQueued.length}`}
               />
             )}
+          </div>
+        )}
+
+        {(provider.rewards || provider.l1Gas) && (
+          <div className={`grid gap-4 mt-10 ${provider.rewards && provider.l1Gas ? 'lg:grid-cols-[3fr_2fr]' : ''}`}>
+            {provider.rewards && <RewardsCard rewards={provider.rewards} />}
+            {provider.l1Gas && <L1GasCard gas={provider.l1Gas} window={view.window} />}
           </div>
         )}
 
