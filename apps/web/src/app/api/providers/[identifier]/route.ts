@@ -6,6 +6,9 @@ import { getActiveRollupAddress } from '@/services/rollupRegistry';
 import { loadProviderDetail } from '@/services/provider/providerDetailLoader';
 import { buildProviderDetail } from '@/services/provider/providerStatsAggregator';
 import type { ProviderDetailApiResponse } from '@/types';
+import { parseWindow } from '@/utils/providerInsights';
+import { insightRollup, windowContext } from '@/services/provider/insights/listInsights';
+import { enrichProviderDetail } from '@/services/provider/insights/detailInsights';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,9 +43,21 @@ export async function GET(
       );
     }
 
+    // The provider-view fields are optional: if they fail, the page still renders without them.
+    benchmark.start('providerInsights');
+    const base = buildProviderDetail(bundle);
+    let data = base;
+    try {
+      const ctx = await windowContext(insightRollup(rollupAddresses, activeRollup), parseWindow(searchParams.get('window')));
+      data = await enrichProviderDetail(base, ctx, isActiveRollup);
+    } catch (error) {
+      logError(error as Error, 'PROVIDER_INSIGHTS_ERROR', { source: 'providers/[identifier]/route.ts:GET' });
+    }
+    benchmark.end('providerInsights');
+
     const { total, details } = benchmark.getResults();
     const response: ProviderDetailApiResponse = {
-      data: buildProviderDetail(bundle),
+      data,
       benchmark: total,
       benchmarks: details,
       status: 'ok',

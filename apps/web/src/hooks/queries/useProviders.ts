@@ -11,6 +11,7 @@ async function fetchProviders(params: {
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
   rollup?: string;
+  window?: string;
 }): Promise<ProvidersApiResponse> {
   const searchParams = new URLSearchParams({
     page: params.page.toString(),
@@ -21,6 +22,7 @@ async function fetchProviders(params: {
   if (params.sortBy) searchParams.append('sortBy', params.sortBy);
   if (params.sortOrder) searchParams.append('sortOrder', params.sortOrder);
   if (params.rollup) searchParams.append('rollup', params.rollup);
+  if (params.window) searchParams.append('window', params.window);
 
   const response = await fetch(`/api/providers?${searchParams.toString()}`);
   if (!response.ok) {
@@ -39,6 +41,7 @@ export function useProviders(params: {
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
   rollup?: string;
+  window?: string;
 }) {
   return useQuery({
     queryKey: ['providers', params],

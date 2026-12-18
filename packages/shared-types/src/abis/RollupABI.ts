@@ -496,3 +496,76 @@ export const ProposeABI = {
   outputs: [],
   stateMutability: 'nonpayable',
 } as const
+
+/**
+ * propose() of the V6 rollup: ProposeArgs gained `bucketHint` after the header, and the header field
+ * `inHash` is named `inboxRollingHash`. The new tuple type changes the function selector.
+ */
+export const ProposeV6ABI = {
+  type: 'function',
+  name: 'propose',
+  inputs: [
+    {
+      name: '_args',
+      type: 'tuple',
+      components: [
+        { name: 'archive', type: 'bytes32' },
+        {
+          name: 'oracleInput',
+          type: 'tuple',
+          components: [{ name: 'feeAssetPriceModifier', type: 'int256' }],
+        },
+        {
+          name: 'header',
+          type: 'tuple',
+          components: [
+            { name: 'lastArchiveRoot', type: 'bytes32' },
+            { name: 'blockHeadersHash', type: 'bytes32' },
+            { name: 'blobsHash', type: 'bytes32' },
+            { name: 'inboxRollingHash', type: 'bytes32' },
+            { name: 'outHash', type: 'bytes32' },
+            { name: 'slotNumber', type: 'uint256' },
+            { name: 'timestamp', type: 'uint256' },
+            { name: 'coinbase', type: 'address' },
+            { name: 'feeRecipient', type: 'bytes32' },
+            {
+              name: 'gasFees',
+              type: 'tuple',
+              components: [
+                { name: 'feePerDaGas', type: 'uint128' },
+                { name: 'feePerL2Gas', type: 'uint128' },
+              ],
+            },
+            { name: 'totalManaUsed', type: 'uint256' },
+            // Added in Aztec V5 (ProposedHeaderLib.ProposedHeader). Its presence changes
+            // the propose() selector, so v4 calldata will not decode against this ABI and
+            // v5 calldata will not decode against a v4 ABI.
+            { name: 'accumulatedFees', type: 'uint256' },
+          ],
+        },
+        { name: 'bucketHint', type: 'uint256' },
+      ],
+    },
+    {
+      name: '_attestations',
+      type: 'tuple',
+      components: [
+        { name: 'signatureIndices', type: 'bytes' },
+        { name: 'signaturesOrAddresses', type: 'bytes' },
+      ],
+    },
+    { name: '_signers', type: 'address[]' },
+    {
+      name: '_attestationsAndSignersSignature',
+      type: 'tuple',
+      components: [
+        { name: 'v', type: 'uint8' },
+        { name: 'r', type: 'bytes32' },
+        { name: 's', type: 'bytes32' },
+      ],
+    },
+    { name: '_blobInput', type: 'bytes' },
+  ],
+  outputs: [],
+  stateMutability: 'nonpayable',
+} as const

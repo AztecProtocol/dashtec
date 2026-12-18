@@ -31,3 +31,28 @@ export const blockHashLog = pgTable('block_hash_log', {
   blockNumber: bigint('block_number', { mode: 'bigint' }).primaryKey(),
   blockHash: text('block_hash').notNull(),
 });
+
+/** Matches ponder.schema.ts providerRegistered — registration rate for the commission history. */
+export const providerRegistered = pgTable('provider_registered', {
+  id: text('id').primaryKey(),
+  provider_identifier: text('provider_identifier').notNull(),
+  provider_admin: text('provider_admin').notNull(),
+  provider_take_rate: integer('provider_take_rate').notNull(),
+  block_number: text('block_number').notNull(),
+  transaction_hash: text('transaction_hash').notNull(),
+  log_index: text('log_index').notNull(),
+  rollup_address: text('rollup_address').notNull(),
+  rewards_recipient: text('rewards_recipient'),
+  timestamp: bigint('timestamp', { mode: 'bigint' }),
+});
+
+/** Matches ponder.schema.ts providerTakeRateUpdated — source of the commission history. */
+export const providerTakeRateUpdated = pgTable('provider_take_rate_updated', {
+  id: text('id').primaryKey(),
+  provider_identifier: text('provider_identifier').notNull(),
+  new_take_rate: integer('new_take_rate').notNull(),
+  block_number: text('block_number').notNull(),
+  transaction_hash: text('transaction_hash').notNull(),
+  log_index: text('log_index').notNull(),
+  rollup_address: text('rollup_address').notNull(),
+});

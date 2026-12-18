@@ -10,7 +10,8 @@
  *
  * Sources:
  *   - Aztec node `node_getL1ContractAddresses`: rollup, registry, governance,
- *     governanceProposer, gse.
+ *     governanceProposer, gse, and the fee asset (`feeJuiceAddress`), the token
+ *     the rollup pays rewards in.
  *   - L1 `eth_call` Rollup.getSlasher() then Slasher.PROPOSER(): the slashing
  *     proposer, which the node does not expose.
  *   - L1 `eth_getCode` binary search: the rollup's deployment block, used as
@@ -248,6 +249,9 @@ const discovered = {
     'governanceProposerAddress',
   ),
 };
+
+// Rewards leave the rollup as fee-asset transfers; Ponder indexes them.
+discovered.feeAssetAddress = requireAddress(addresses.feeJuiceAddress, 'feeJuiceAddress');
 
 // gseAddress is optional in the node's schema, but dashtec's Ponder config
 // requires it — fail loudly rather than indexing against the zero address.

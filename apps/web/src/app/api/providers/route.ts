@@ -10,14 +10,25 @@ import { logError } from '@/services/error/errorLogger';
 import { parseRollupParam } from '@/lib/rollupParam';
 import { getActiveRollupAddress } from '@/services/rollupRegistry';
 import type { ProviderListItem, ProvidersApiResponse } from '@/types';
+import { comparePerformance, PERFORMANCE_SORT } from '@/services/provider/insights/sort';
 import type {
   ProviderWithAttestersRow,
   NetworkAggregatesRow,
 } from '@/types/queries/providers';
+import { parseWindow } from '@/utils/providerInsights';
+import {
+  insightRollup,
+  networkSummary,
+  providerFlags,
+  providerWindowPerformance,
+  recentEpochs,
+  windowContext,
+} from '@/services/provider/insights/listInsights';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
+
   const benchmark = createBenchmark();
 
   try {
@@ -28,6 +39,8 @@ export async function GET(request: NextRequest) {
     const search = searchParams.get('search') || undefined;
     const sortBy = searchParams.get('sortBy') || 'timestamp';
     const sortOrder = (searchParams.get('sortOrder') || 'desc') as 'asc' | 'desc';
+    const window = parseWindow(searchParams.get('window'));
+    const performanceSort = PERFORMANCE_SORT[sortBy];
 
     const offset = (page - 1) * limit;
     const rollupAddresses = await parseRollupParam(searchParams);
@@ -42,10 +55,11 @@ export async function GET(request: NextRequest) {
       prisma.$queryRaw<ProviderWithAttestersRow[]>(
         createProvidersWithAttestersQuery({
           search,
-          sortBy,
+          sortBy: performanceSort ? 'totalAttesters' : sortBy,
           sortOrder,
-          limit,
-          offset,
+          // Performance sort: read every provider, sort in code, then page.
+          limit: performanceSort ? undefined : limit,
+          offset: performanceSort ? undefined : offset,
           ...rollupOptions
         })
       ),
@@ -59,7 +73,7 @@ export async function GET(request: NextRequest) {
     benchmark.start('processData');
 
     // Process provider data
-    const providersWithStats: ProviderListItem[] = providers.map((provider) => ({
+    let providersWithStats: ProviderListItem[] = providers.map((provider) => ({
       id: provider.id,
       identifier: provider.providerIdentifier,
       name: provider.providerName,
@@ -93,6 +107,49 @@ export async function GET(request: NextRequest) {
 
     benchmark.end('processData');
 
+    // The provider-view fields are optional: if they fail, the list still renders without them.
+    benchmark.start('providerInsights');
+    let network: ProvidersApiResponse['network'];
+    // A performance sort pages the list itself; the fallback below must not page it a second time.
+    let paged = false;
+    try {
+      const ctx = await windowContext(insightRollup(rollupAddresses, activeRollup), window);
+      const ids = providersWithStats.map((p) => p.identifier);
+      const [performance, networkSummaryResult] = await Promise.all([
+        providerWindowPerformance(ctx, ids),
+        networkSummary(ctx, aggregates?.activeSequencers ?? 0),
+      ]);
+      providersWithStats = providersWithStats.map((p) => ({ ...p, window, performance: performance.get(p.identifier) }));
+      if (performanceSort) {
+        providersWithStats.sort(comparePerformance(performanceSort, sortOrder === 'asc' ? 1 : -1));
+        providersWithStats = providersWithStats.slice(offset, offset + limit);
+        paged = true;
+      }
+      const pageIds = providersWithStats.map((p) => p.identifier);
+      const registeredAt = new Map(providers.map((p) => [p.providerIdentifier, p.timestamp == null ? null : Number(p.timestamp)]));
+      const [epochs, flags] = await Promise.all([
+        recentEpochs(ctx.rollup, pageIds),
+        providerFlags(
+          ctx,
+          providersWithStats.map((p) => ({ identifier: p.identifier, registeredAt: registeredAt.get(p.identifier) ?? null, activeStaked: p.activeStaked })),
+          aggregates?.activeStaked ?? 0,
+        ),
+      ]);
+      providersWithStats = providersWithStats.map((p) => ({
+        ...p,
+        recentEpochs: epochs.get(p.identifier),
+        flags: flags.get(p.identifier),
+      }));
+      network = networkSummaryResult;
+    } catch (error) {
+      logError(error as Error, 'PROVIDER_INSIGHTS_ERROR', { source: 'providers/route.ts:GET' });
+      network = undefined;
+      providersWithStats = providersWithStats.map(({ window: _w, performance: _p, recentEpochs: _r, flags: _f, ...rest }) => rest);
+      // A performance sort read every provider: page the base list instead.
+      if (performanceSort && !paged) providersWithStats = providersWithStats.slice(offset, offset + limit);
+    }
+    benchmark.end('providerInsights');
+
     const { total, details } = benchmark.getResults();
 
     const response: ProvidersApiResponse = {
@@ -104,6 +161,7 @@ export async function GET(request: NextRequest) {
         totalPages: Math.ceil(totalCount / limit)
       },
       aggregates,
+      network,
       benchmark: total,
       benchmarks: details,
       status: 'ok'

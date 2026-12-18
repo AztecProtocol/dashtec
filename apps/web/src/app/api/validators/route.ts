@@ -11,6 +11,7 @@ import {
   fetchValidatorStatusCounts,
 } from '@/db/queries/validators';
 import { mapValidatorRow } from '@/services/validator/validatorListMapper';
+import { getExitableAt } from '@/services/validator/exitReadiness';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,8 +34,16 @@ export async function GET(request: NextRequest) {
     const totalPages = Math.ceil(totalCount / params.limit);
     const { total, details } = benchmark.getResults();
 
+    const validators = rows.map(mapValidatorRow);
+    // Exiting sequencers: when their withdrawal can be finalized (live, cached; plain status if it fails).
+    const exiting = validators.filter((v) => v.status?.toLowerCase() === 'exiting' && v.rollupAddress);
+    if (exiting.length > 0) {
+      const exitableAt = await getExitableAt(exiting.map((v) => ({ address: v.address, rollupAddress: v.rollupAddress! })));
+      for (const v of exiting) v.exitableAt = exitableAt.get(v.address.toLowerCase());
+    }
+
     const response: PaginatedValidatorsResponse = {
-      validators: rows.map(mapValidatorRow),
+      validators,
       totalCount,
       totalPages,
       currentPage: params.page,
