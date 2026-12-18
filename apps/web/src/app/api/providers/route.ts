@@ -110,6 +110,8 @@ export async function GET(request: NextRequest) {
     // The provider-view fields are optional: if they fail, the list still renders without them.
     benchmark.start('providerInsights');
     let network: ProvidersApiResponse['network'];
+    // A performance sort pages the list itself; the fallback below must not page it a second time.
+    let paged = false;
     try {
       const ctx = await windowContext(insightRollup(rollupAddresses, activeRollup), window);
       const ids = providersWithStats.map((p) => p.identifier);
@@ -121,6 +123,7 @@ export async function GET(request: NextRequest) {
       if (performanceSort) {
         providersWithStats.sort(comparePerformance(performanceSort, sortOrder === 'asc' ? 1 : -1));
         providersWithStats = providersWithStats.slice(offset, offset + limit);
+        paged = true;
       }
       const pageIds = providersWithStats.map((p) => p.identifier);
       const registeredAt = new Map(providers.map((p) => [p.providerIdentifier, p.timestamp == null ? null : Number(p.timestamp)]));
@@ -143,7 +146,7 @@ export async function GET(request: NextRequest) {
       network = undefined;
       providersWithStats = providersWithStats.map(({ window: _w, performance: _p, recentEpochs: _r, flags: _f, ...rest }) => rest);
       // A performance sort read every provider: page the base list instead.
-      if (performanceSort) providersWithStats = providersWithStats.slice(offset, offset + limit);
+      if (performanceSort && !paged) providersWithStats = providersWithStats.slice(offset, offset + limit);
     }
     benchmark.end('providerInsights');
 
