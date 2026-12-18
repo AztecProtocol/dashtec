@@ -1,0 +1,100 @@
+/**
+ * Provider-level insight types (provider view). All fields are optional on the
+ * existing API types, so older responses stay valid.
+ * Token and ETH amounts are base-unit strings (18 decimals). Rates are percent 0–100.
+ */
+
+export type PerformanceWindow = '7d' | '30d' | '90d';
+
+export interface WindowPerformance {
+  attestationsSuccessful: number;
+  attestationsMissed: number;
+  /** null when there were no attestation duties in the window */
+  attestationRate: number | null;
+  /** proposer slots assigned in the window */
+  proposerDuties: number;
+  checkpointsMined: number;
+  checkpointsMissed: number;
+  blocksMissed: number;
+  /** checkpointsMissed + blocksMissed */
+  missedProposals: number;
+  /** null when there were no proposer duties in the window */
+  proposalRate: number | null;
+  slashes: number;
+  slashedAmount: string;
+}
+
+export type ProviderFlag = 'new' | 'stake-over-10' | 'closed-to-delegation';
+
+export interface DataGap {
+  /** YYYY-MM-DD, inclusive */
+  from: string;
+  to: string;
+}
+
+export interface WindowCoverage {
+  from: string;
+  to: string;
+  complete: boolean;
+  gaps: DataGap[];
+}
+
+export interface TrendPoint {
+  date: string;
+  attestationRate: number | null;
+  proposalRate: number | null;
+  networkAttestationRate: number | null;
+  networkProposalRate: number | null;
+}
+
+export interface ProviderLifecycle {
+  active: number;
+  queued: number;
+  exiting: number;
+  exited: number;
+  zombie: number;
+  joinedInWindow: number;
+  leftInWindow: number;
+}
+
+export interface SlashEvent {
+  date: string;
+  /** rollup version label (V5, V6, …) the slash happened on */
+  rollup?: string;
+  attester: string;
+  amount: string;
+  txHash: string;
+}
+
+export interface TakeRateChange {
+  date: string;
+  fromBps: number;
+  toBps: number;
+  txHash: string;
+}
+
+/** Duties of all sequencers of one provider in one epoch. */
+export interface EpochDuties {
+  epoch: number;
+  /** attestation + proposal duties done */
+  done: number;
+  /** attestation + proposal duties assigned */
+  total: number;
+}
+
+export interface DutyMark {
+  kind: 'attestation' | 'proposal';
+  ok: boolean;
+  /**
+   * Proposal that was valid but did not land on L1 for a reason the node does not blame on the
+   * proposer (attesters short of quorum, equivocation, no data). Not counted as missed.
+   */
+  neutral?: boolean;
+}
+
+export interface NetworkWindowSummary {
+  window: PerformanceWindow;
+  performance: WindowPerformance;
+  coverage: WindowCoverage;
+  activeSequencers: number;
+}

@@ -105,9 +105,9 @@ export const useAttesterTable = ({
             bValue = parseFloat(b.balance || '0');
             break;
           case 'attestationRate': {
-            // Sort by rate first, then by volume
-            const aRate = parseFloat(a.attestationRate);
-            const bRate = parseFloat(b.attestationRate);
+            // Sort by rate first, then by volume. The provider view sends window rates; use them when present.
+            const aRate = a.windowPerformance ? (a.windowPerformance.attestationRate ?? -1) : parseFloat(a.attestationRate);
+            const bRate = b.windowPerformance ? (b.windowPerformance.attestationRate ?? -1) : parseFloat(b.attestationRate);
             if (aRate !== bRate) {
               aValue = aRate;
               bValue = bRate;
@@ -119,9 +119,9 @@ export const useAttesterTable = ({
             break;
           }
           case 'blockSuccessRate': {
-            // Sort by rate first, then by volume
-            const aRate = parseFloat(a.blockSuccessRate);
-            const bRate = parseFloat(b.blockSuccessRate);
+            // Sort by rate first, then by volume. The provider view sends window rates; use them when present.
+            const aRate = a.windowPerformance ? (a.windowPerformance.proposalRate ?? -1) : parseFloat(a.blockSuccessRate);
+            const bRate = b.windowPerformance ? (b.windowPerformance.proposalRate ?? -1) : parseFloat(b.blockSuccessRate);
             if (aRate !== bRate) {
               aValue = aRate;
               bValue = bRate;

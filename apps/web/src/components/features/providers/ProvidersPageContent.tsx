@@ -16,7 +16,7 @@ import Link from 'next/link';
 import { CustomSelect } from '@/components/ui/CustomSelect';
 import { ProviderTableRow } from './ProviderTableRow';
 import { ProviderRowDetail } from './ProviderRowDetail';
-import { useProviderTable } from '@/hooks/useProviderTable';
+import { useProviderTable, type ProviderSortKey } from '@/hooks/useProviderTable';
 import { useRollupFilter } from '@/hooks/useRollupFilter';
 import type { ProviderListItem } from '@/types';
 import { PaginationControls } from '@/components/ui/PaginationControls';
@@ -24,6 +24,15 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { ProviderAvatar } from '@/components/ui/ProviderAvatar';
 import { CopyButton } from '@/components/ui/CopyButton';
 import { formatBalanceWithUsd } from '@/utils/formatters';
+import { useProviderViewParams } from '@/hooks/useProviderViewParams';
+import type { WindowPerformance } from '@/types/api/providerInsights';
+import { RATE_COLOUR_HINT, RECENT_EPOCHS_HINT, WINDOW_LABEL } from '@/utils/providerInsights';
+import { WindowSelector } from './insights/WindowSelector';
+import { InfoTip } from './insights/InfoTip';
+import { NetworkStrip } from './insights/NetworkStrip';
+import { CoverageNote } from './insights/CoverageNote';
+import { RateCell } from './insights/RateCell';
+import { FlagBadges } from './insights/FlagBadges';
 
 /** Mobile card for a single provider row — dense layout. */
 const ProviderMobileCard: React.FC<{
@@ -32,7 +41,9 @@ const ProviderMobileCard: React.FC<{
   onToggle: () => void;
   stakingTokenDecimals: number;
   stakingTokenSymbol: string;
-}> = ({ provider, isExpanded, onToggle, stakingTokenDecimals, stakingTokenSymbol }) => {
+  href: string;
+  networkPerformance?: WindowPerformance;
+}> = ({ provider, isExpanded, onToggle, stakingTokenDecimals, stakingTokenSymbol, href, networkPerformance }) => {
   const balance = formatBalanceWithUsd(
     provider.activeStaked,
     stakingTokenDecimals,
@@ -59,7 +70,7 @@ const ProviderMobileCard: React.FC<{
           />
           <div className="min-w-0 flex-1">
             <Link
-              href={`/providers/${encodeURIComponent(provider.identifier)}`}
+              href={href}
               onClick={(e) => e.stopPropagation()}
               className="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100 hover:text-brand-violet dark:hover:text-accent-purple-light leading-tight"
             >
@@ -72,6 +83,7 @@ const ProviderMobileCard: React.FC<{
               <CopyButton textToCopy={provider.admin} size="xs" />
             </div>
           </div>
+          {provider.flags && provider.flags.length > 0 && <FlagBadges flags={provider.flags} />}
           <ChevronRightIcon
             className={`h-4 w-4 text-slate-400 transition-transform duration-200 shrink-0 ${
               isExpanded ? 'rotate-90' : ''
@@ -100,6 +112,24 @@ const ProviderMobileCard: React.FC<{
             </div>
           </div>
         </div>
+
+        {/* Performance row */}
+        {provider.performance && (
+          <div className="mt-2 grid grid-cols-3 gap-2 tabular-nums border-t border-slate-100 dark:border-slate-700 pt-2">
+            <div>
+              <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Attestation</div>
+              <RateCell align="left" rate={provider.performance.attestationRate} network={networkPerformance?.attestationRate} />
+            </div>
+            <div>
+              <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Proposals</div>
+              <RateCell align="left" rate={provider.performance.proposalRate} network={networkPerformance?.proposalRate} sub={`${provider.performance.missedProposals} missed`} />
+            </div>
+            <div>
+              <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">Slashes</div>
+              <div className={`text-sm font-semibold ${provider.performance.slashes > 0 ? 'text-red-600 dark:text-red-400' : 'text-slate-400'}`}>{provider.performance.slashes}</div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Expanded row detail */}
@@ -114,9 +144,9 @@ const ProviderMobileCard: React.FC<{
 
 /** Reusable column header with chevron-style sort indicator and tooltip on the label. */
 const SortHeader: React.FC<{
-  field: keyof ProviderListItem;
-  sortConfig: { key: keyof ProviderListItem | null; direction: 'ascending' | 'descending' };
-  onSort: (field: keyof ProviderListItem) => void;
+  field: ProviderSortKey;
+  sortConfig: { key: ProviderSortKey | null; direction: 'ascending' | 'descending' };
+  onSort: (field: ProviderSortKey) => void;
   align?: 'left' | 'right' | 'center';
   className?: string;
   tooltip?: string;
@@ -158,6 +188,7 @@ export function ProvidersPageContent() {
   const { networkConfig } = useApp();
   const { totalProviders } = useDashboard();
   const { rollupParam } = useRollupFilter();
+  const view = useProviderViewParams();
   const { stakingTokenSymbol, stakingTokenDecimals, depositAmount } = networkConfig ?? {
     stakingTokenSymbol: 'AZTEC',
     stakingTokenDecimals: 18,
@@ -170,6 +201,7 @@ export function ProvidersPageContent() {
     isLoading,
     error,
     aggregates,
+    network,
     searchTerm,
     setSearchTerm,
     currentPage,
@@ -180,7 +212,11 @@ export function ProvidersPageContent() {
     totalItems,
     sortConfig,
     handleSort,
-  } = useProviderTable(rollupParam);
+  } = useProviderTable(rollupParam, { window: view.window });
+  /** The provider-view columns and controls render only when the API returns network data. */
+  const hasInsights = !!network;
+  const colSpan = hasInsights ? 9 : 5;
+  const providerHref = (identifier: string) => view.hrefWithView(`/providers/${encodeURIComponent(identifier)}`);
 
   const handleToggleRow = (identifier: string) => {
     setExpandedRow(expandedRow === identifier ? null : identifier);
@@ -228,6 +264,7 @@ export function ProvidersPageContent() {
               </div>
 
               {/* Right side: Network Stats */}
+              <NetworkStrip network={network} />
             </div>
 
             {/* Search Section */}
@@ -253,8 +290,16 @@ export function ProvidersPageContent() {
                   )}
                 </div>
               </div>
+              {hasInsights && <div className="flex flex-wrap items-center justify-center gap-4">
+                <WindowSelector value={view.window} onChange={view.setWindow} />
+              </div>}
             </div>
           </div>
+        </div>
+
+        {/* Coverage */}
+        <div className="mb-3">
+          <CoverageNote coverage={network?.coverage} subject={`the last ${WINDOW_LABEL[view.window]}`} />
         </div>
 
         {/* Error State */}
@@ -295,6 +340,8 @@ export function ProvidersPageContent() {
                     onToggle={() => handleToggleRow(provider.identifier)}
                     stakingTokenDecimals={stakingTokenDecimals}
                     stakingTokenSymbol={stakingTokenSymbol}
+                    href={providerHref(provider.identifier)}
+                    networkPerformance={network?.performance}
                   />
                 ))
               ) : (
@@ -334,6 +381,20 @@ export function ProvidersPageContent() {
                       <SortHeader field="activeStaked" sortConfig={sortConfig} onSort={handleSort} align="right" className="w-40" tooltip="Staked tokens for active sequencers">
                         Active staked
                       </SortHeader>
+                      {hasInsights && (<>
+                      <SortHeader field="attestationRate" sortConfig={sortConfig} onSort={handleSort} align="right" className="w-28" tooltip={`Share of attestation duties done in the last ${WINDOW_LABEL[view.window]}. ${RATE_COLOUR_HINT}`}>
+                        Attestation
+                      </SortHeader>
+                      <SortHeader field="proposalRate" sortConfig={sortConfig} onSort={handleSort} align="right" className="w-28" tooltip={`Share of proposer slots with a checkpoint on L1 in the last ${WINDOW_LABEL[view.window]}. Below: missed proposals (checkpoint missed + block missed). ${RATE_COLOUR_HINT}`}>
+                        Proposals
+                      </SortHeader>
+                      <th className="px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 w-44">
+                        <span className="inline-flex items-center gap-1">Recent duties <InfoTip text={RECENT_EPOCHS_HINT} /></span>
+                      </th>
+                      <SortHeader field="slashes" sortConfig={sortConfig} onSort={handleSort} align="right" className="w-20" tooltip={`Slashing events on this provider's sequencers in the last ${WINDOW_LABEL[view.window]}.`}>
+                        Slashes
+                      </SortHeader>
+                      </>)}
                       <SortHeader field="takeRate" sortConfig={sortConfig} onSort={handleSort} align="right" className="w-28" tooltip="Commission percentage taken by the provider from staking rewards">
                         Commission
                       </SortHeader>
@@ -344,29 +405,11 @@ export function ProvidersPageContent() {
                     {isLoading ? (
                       [...Array(itemsPerPage)].map((_, i) => (
                         <tr key={i} className="border-b border-slate-100 dark:border-slate-700/50 animate-pulse">
-                          <td className="px-3 py-2.5">
-                            <div className="flex items-center gap-2.5">
-                              <div className="h-6 w-6 rounded-full bg-slate-200 dark:bg-slate-700" />
-                              <div className="space-y-1.5 flex-1">
-                                <div className="h-3.5 bg-slate-200 dark:bg-slate-700 rounded w-32" />
-                                <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-20" />
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <div className="space-y-1.5">
-                              <div className="h-3.5 bg-slate-200 dark:bg-slate-700 rounded w-12 ml-auto" />
-                              <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-10 ml-auto" />
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5">
-                            <div className="space-y-1.5">
-                              <div className="h-3.5 bg-slate-200 dark:bg-slate-700 rounded w-24 ml-auto" />
-                              <div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-16 ml-auto" />
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5"><div className="h-3.5 bg-slate-200 dark:bg-slate-700 rounded w-12 ml-auto" /></td>
-                          <td className="px-3 py-2.5"><div className="h-2.5 bg-slate-200 dark:bg-slate-700 rounded w-14 ml-auto" /></td>
+                          {[...Array(colSpan - 1)].map((__, c) => (
+                            <td key={c} className="px-3 py-2.5">
+                              <div className={`h-3.5 bg-slate-200 dark:bg-slate-700 rounded ${c === 0 ? 'w-32' : 'w-12 ml-auto'}`} />
+                            </td>
+                          ))}
                           <td className="pl-1 pr-3 py-2.5"><div className="h-4 w-4 bg-slate-200 dark:bg-slate-700 rounded" /></td>
                         </tr>
                       ))
@@ -378,11 +421,15 @@ export function ProvidersPageContent() {
                           isExpanded={expandedRow === provider.identifier}
                           onToggleRow={handleToggleRow}
                           networkActiveStaked={aggregates?.activeStaked ?? 0}
+                          networkPerformance={network?.performance}
+                          showInsights={hasInsights}
+                          colSpan={colSpan}
+                          href={providerHref(provider.identifier)}
                         />
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={6} className="text-center py-12">
+                        <td colSpan={colSpan} className="text-center py-12">
                           <BuildingOffice2Icon className="h-10 w-10 mx-auto text-slate-400 dark:text-slate-500 mb-3" />
                           {searchTerm ? (
                             <>

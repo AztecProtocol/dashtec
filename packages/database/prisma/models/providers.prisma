@@ -100,3 +100,19 @@ model ProviderMetadata {
   @@index([providerIdentifier])
   @@index([lastUpdated])
 }
+
+/// Commission (take-rate) changes per provider, materialized from Ponder ProviderTakeRateUpdated.
+/// fromTakeRate = the rate before the change (the registration rate for a provider's first change).
+model ProviderTakeRateChange {
+  id                 String @id @db.VarChar(100)
+  providerIdentifier String @db.VarChar(78)
+  fromTakeRate       Int
+  toTakeRate         Int
+  blockNumber        BigInt
+  logIndex           Int
+  txHash             String @db.Char(66)
+  rollup_address     String @default("0x0000000000000000000000000000000000000000") @db.VarChar(42)
+
+  @@index([providerIdentifier])
+  @@index([blockNumber])
+}
