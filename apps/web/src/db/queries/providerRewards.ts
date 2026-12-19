@@ -37,6 +37,10 @@ function proposerSlots(rollupAddress: string, attesters: Prisma.Sql, epochRange?
   `;
 }
 
+/** Every key ever added to the provider, so sequencers that have since left still count. */
+const everyKey = (providerId: string) =>
+  Prisma.sql`SELECT DISTINCT "attesterAddress"::varchar AS addr FROM "ProviderAttester" WHERE "providerIdentifier" = ${providerId}`;
+
 export interface CoinbaseProposalRow {
   coinbase: string;
   block_number: bigint;
@@ -48,10 +52,9 @@ export interface CoinbaseProposalRow {
  * ever added to the provider, so sequencers that have since left still count.
  */
 export function createProposalCoinbasesQuery(rollupAddress: string, providerId: string): Prisma.Sql {
-  const attesters = Prisma.sql`SELECT DISTINCT "attesterAddress"::varchar AS addr FROM "ProviderAttester" WHERE "providerIdentifier" = ${providerId}`;
   return Prisma.sql`
     SELECT DISTINCT p.id, p.coinbase, p.block_number, p.log_index
-    FROM (${proposerSlots(rollupAddress, attesters)}) s
+    FROM (${proposerSlots(rollupAddress, everyKey(providerId))}) s
     JOIN "L2BlockProposed" p
       ON p.rollup_address = ${rollupAddress}
      AND p.slot_number = s.slot_number
@@ -118,18 +121,17 @@ export interface SequencerGasRow {
 }
 
 /**
- * L1 cost of each sequencer's proposal transactions in an epoch range. Only transactions with a
+ * L1 cost per sequencer (every key ever added to the provider) of the proposal transactions in an epoch range. Only transactions with a
  * cost row count, so a collector that is still catching up does not lower the averages.
  */
-export function createSequencerL1GasQuery(rollupAddress: string, fromEpoch: number, toEpoch: number, attesters: string[]): Prisma.Sql {
-  const list = Prisma.sql`SELECT unnest(${attesters}::varchar[]) AS addr`;
+export function createSequencerL1GasQuery(rollupAddress: string, fromEpoch: number, toEpoch: number, providerId: string): Prisma.Sql {
   return Prisma.sql`
     SELECT tx.validator_address,
            COUNT(*)       AS proposals,
            SUM(c.fee_wei) AS fee_wei
     FROM (
       SELECT DISTINCT s.validator_address, p.transaction_hash
-      FROM (${proposerSlots(rollupAddress, list, { from: fromEpoch, to: toEpoch })}) s
+      FROM (${proposerSlots(rollupAddress, everyKey(providerId), { from: fromEpoch, to: toEpoch })}) s
       JOIN "L2BlockProposed" p
         ON p.rollup_address = ${rollupAddress}
        AND p.slot_number = s.slot_number

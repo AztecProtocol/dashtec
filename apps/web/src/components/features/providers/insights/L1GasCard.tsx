@@ -7,7 +7,7 @@ export function L1GasCard({ gas, window }: { gas: ProviderL1Gas; window: Perform
   const rows = [
     { label: 'L1 gas spent', value: formatEth(gas.gasWei), hint: `ETH paid for successful proposal transactions on L1, last ${WINDOW_LABEL[window]}. Some of these transactions also include a slashing vote or a governance signal.` },
     { label: 'Per proposal', value: formatEth(gas.perProposalWei, 5), hint: `Average ETH per proposal transaction (${gas.proposals.toLocaleString()} with a known cost).` },
-    { label: 'Per sequencer', value: formatEth(gas.perActiveSequencerWei, 5), hint: 'L1 gas spent ÷ sequencers validating now.' },
+    { label: 'Per sequencer', value: formatEth(gas.perActiveSequencerWei, 5), hint: 'L1 gas spent by the sequencers validating now ÷ their number.' },
   ];
   return (
     <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4">

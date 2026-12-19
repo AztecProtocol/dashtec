@@ -261,19 +261,17 @@ export async function getProviderL1Gas(
   rollupAddress: string,
   fromEpoch: number,
   toEpoch: number,
-  attesters: string[],
-  activeSequencers: number,
+  providerId: string,
+  validating: string[],
 ): Promise<L1GasResult> {
-  const rows = attesters.length
-    ? await prisma.$queryRaw<SequencerGasRow[]>(createSequencerL1GasQuery(rollupAddress, fromEpoch, toEpoch, attesters))
-    : [];
+  const rows = await prisma.$queryRaw<SequencerGasRow[]>(createSequencerL1GasQuery(rollupAddress, fromEpoch, toEpoch, providerId));
   const parsed = rows.map((r) => ({
     address: r.validator_address.trim(),
     proposals: Number(r.proposals),
     feeWei: BigInt(r.fee_wei?.toFixed(0) ?? '0'),
   }));
   return {
-    provider: l1GasTotals(parsed, activeSequencers),
+    provider: l1GasTotals(parsed, validating),
     bySequencer: new Map(parsed.map((r) => [r.address, { proposals: r.proposals, feeWei: r.feeWei.toString() }])),
   };
 }

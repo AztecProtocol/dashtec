@@ -86,12 +86,12 @@ describe('claimsByRecipient', () => {
 });
 
 describe('l1GasTotals', () => {
-  it('sums the sequencers and divides by proposals and by active sequencers', () => {
-    const g = l1GasTotals([{ proposals: 3, feeWei: 300n }, { proposals: 1, feeWei: 100n }], 2);
-    expect(g).toEqual({ gasWei: '400', proposals: 4, perProposalWei: '100', perActiveSequencerWei: '200' });
+  it('sums every sequencer, also one that has left, and takes the average over those validating now', () => {
+    const g = l1GasTotals([{ address: 'a', proposals: 3, feeWei: 300n }, { address: 'left', proposals: 1, feeWei: 100n }], ['a', 'b']);
+    expect(g).toEqual({ gasWei: '400', proposals: 4, perProposalWei: '100', perActiveSequencerWei: '150' });
   });
 
   it('leaves the averages out when there is nothing to divide by', () => {
-    expect(l1GasTotals([], 0)).toEqual({ gasWei: '0', proposals: 0, perProposalWei: null, perActiveSequencerWei: null });
+    expect(l1GasTotals([], [])).toEqual({ gasWei: '0', proposals: 0, perProposalWei: null, perActiveSequencerWei: null });
   });
 });

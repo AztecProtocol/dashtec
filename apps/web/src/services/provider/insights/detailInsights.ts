@@ -54,7 +54,7 @@ export async function enrichProviderDetail(detail: ProviderDetail, ctx: WindowCo
   const id = detail.identifier;
   const attesters = detail.attesters.map((a) => a.address.toLowerCase());
 
-  const activeCount = detail.attesters.filter((a) => a.status === VALIDATOR_STATUS.ACTIVE).length;
+  const validating = detail.attesters.filter((a) => a.status === VALIDATOR_STATUS.ACTIVE).map((a) => a.address.toLowerCase());
   const [perfMap, networkActive, ownEpochs, netEpochs, statusRows, slashRows, seqSums, dutyRows, splits, takeRateHistory, rewards, l1Gas] = await Promise.all([
     providerWindowPerformance(ctx, [id]),
     prisma.$queryRaw<NetworkActiveRow[]>(createNetworkActiveQuery({ rollupAddresses: [ctx.rollup], isActiveRollup })),
@@ -75,7 +75,7 @@ export async function enrichProviderDetail(detail: ProviderDetail, ctx: WindowCo
       return null;
     }),
     // Proposal costs are collected for the active rollup only.
-    (isActiveRollup ? getProviderL1Gas(ctx.rollup, ctx.fromEpoch, ctx.toEpoch, attesters, activeCount) : Promise.resolve(null)).catch(
+    (isActiveRollup ? getProviderL1Gas(ctx.rollup, ctx.fromEpoch, ctx.toEpoch, id, validating) : Promise.resolve(null)).catch(
       (error: unknown) => {
         logger.warn('Provider L1 gas failed', { provider: id, error: serializeError(error) });
         return null;

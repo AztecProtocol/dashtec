@@ -75,14 +75,16 @@ export function rewardTotals(coinbases: Array<{ claimed: bigint; unclaimed: bigi
 }
 
 /** Totals of the per-sequencer rows; per active sequencer uses the validating count now. */
-export function l1GasTotals(rows: Array<{ proposals: number; feeWei: bigint }>, activeSequencers: number): ProviderL1Gas {
+export function l1GasTotals(rows: Array<{ address: string; proposals: number; feeWei: bigint }>, validating: string[]): ProviderL1Gas {
   const gas = rows.reduce((t, r) => t + r.feeWei, 0n);
   const proposals = rows.reduce((t, r) => t + r.proposals, 0);
+  const now = new Set(validating);
+  const gasNow = rows.reduce((t, r) => (now.has(r.address) ? t + r.feeWei : t), 0n);
   return {
     gasWei: gas.toString(),
     proposals,
     perProposalWei: proposals > 0 ? (gas / BigInt(proposals)).toString() : null,
-    perActiveSequencerWei: activeSequencers > 0 ? (gas / BigInt(activeSequencers)).toString() : null,
+    perActiveSequencerWei: now.size > 0 ? (gasNow / BigInt(now.size)).toString() : null,
   };
 }
 
