@@ -3,6 +3,7 @@ import prisma, { debugSql } from '@/lib/prisma';
 import {
   createProvidersWithAttestersQuery,
   createProvidersCountQuery,
+  createNetworkActiveQuery,
   createNetworkAggregatesQuery,
 } from '@/db/queries/providers';
 import { createBenchmark } from '@/services/benchmark';
@@ -13,6 +14,7 @@ import type { ProviderListItem, ProvidersApiResponse } from '@/types';
 import { comparePerformance, PERFORMANCE_SORT } from '@/services/provider/insights/sort';
 import type {
   ProviderWithAttestersRow,
+  NetworkActiveRow,
   NetworkAggregatesRow,
 } from '@/types/queries/providers';
 import { parseWindow } from '@/utils/providerInsights';
@@ -115,9 +117,10 @@ export async function GET(request: NextRequest) {
     try {
       const ctx = await windowContext(insightRollup(rollupAddresses, activeRollup), window);
       const ids = providersWithStats.map((p) => p.identifier);
+      const [networkActive] = await prisma.$queryRaw<NetworkActiveRow[]>(createNetworkActiveQuery(rollupOptions));
       const [performance, networkSummaryResult] = await Promise.all([
         providerWindowPerformance(ctx, ids),
-        networkSummary(ctx, aggregates?.activeSequencers ?? 0),
+        networkSummary(ctx, Number(networkActive?.active_sequencers ?? 0)),
       ]);
       providersWithStats = providersWithStats.map((p) => ({ ...p, window, performance: performance.get(p.identifier) }));
       if (performanceSort) {
@@ -132,7 +135,7 @@ export async function GET(request: NextRequest) {
         providerFlags(
           ctx,
           providersWithStats.map((p) => ({ identifier: p.identifier, registeredAt: registeredAt.get(p.identifier) ?? null, activeStaked: p.activeStaked })),
-          aggregates?.activeStaked ?? 0,
+          Number(networkActive?.active_staked ?? 0),
         ),
       ]);
       providersWithStats = providersWithStats.map((p) => ({

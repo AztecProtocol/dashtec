@@ -96,7 +96,7 @@ export function createProvidersWithAttestersQuery(options?: {
     ${searchCondition}
     GROUP BY p.id, p."providerIdentifier", p."providerAdmin", p."providerTakeRate",
              p."rewardsRecipient", p."blockNumber", p."txHash", p.timestamp, pm.id
-    ORDER BY ${orderByClause} ${orderDirection}
+    ORDER BY ${orderByClause} ${orderDirection}, p."providerIdentifier"
     ${limitClause}
     ${offsetClause}
   `;
@@ -122,8 +122,21 @@ export function createProvidersCountQuery(search?: string): Prisma.Sql {
   `;
 }
 
+/** Active sequencers and their stake on the whole network, with or without a provider. */
+export function createNetworkActiveQuery(options?: RollupOptions): Prisma.Sql {
+  const { rollupAddresses, isActiveRollup = true } = options || {};
+  const active = !isActiveRollup && rollupAddresses?.length
+    ? Prisma.sql`"Validator" v JOIN "ValidatorRollup" vr ON vr.address = v.address
+    WHERE vr.migration_status = 'active' AND ${rollupWhereClauseFor('vr', rollupAddresses)}`
+    : Prisma.sql`"Validator" v WHERE v.status = ${VALIDATOR_STATUS.ACTIVE}`;
+  return Prisma.sql`
+    SELECT COUNT(DISTINCT v.address) AS active_sequencers, COALESCE(SUM(v.stake_balance), 0) AS active_staked
+    FROM ${active}
+  `;
+}
+
 /**
- * Get network-wide aggregates for all providers (not paginated)
+ * Get aggregates over the sequencers of all providers (not paginated); solo sequencers are not included
  */
 export function createNetworkAggregatesQuery(options?: RollupOptions): Prisma.Sql {
   const { rollupAddresses, isActiveRollup = true } = options || {};
