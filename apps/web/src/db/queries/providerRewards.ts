@@ -140,3 +140,59 @@ export function createSequencerL1GasQuery(rollupAddress: string, fromEpoch: numb
     GROUP BY tx.validator_address
   `;
 }
+
+export interface AllRollupProposalRow {
+  rollup_address: string;
+  /** null: the collector could not read the coinbase from the propose() input */
+  coinbase: string | null;
+  block_number: bigint;
+  log_index: number;
+}
+
+/**
+ * Every proposal of the provider's keys on every rollup since the first one, from the reward history
+ * collector (proposer = getProposerAt of the slot). Each key ever added to the provider counts.
+ * Pruned proposals earned nothing and are left out: the rollup went back below their checkpoint number,
+ * so the number was proposed again later, or it is above the number of the rollup's last proposal.
+ */
+export function createAllRollupProposalsQuery(providerId: string): Prisma.Sql {
+  return Prisma.sql`
+    SELECT p.rollup_address, p.coinbase, p.block_number, p.log_index
+    FROM "RollupCheckpointProposer" p
+    WHERE p.proposer IN (
+      SELECT DISTINCT "attesterAddress"::bpchar FROM "ProviderAttester" WHERE "providerIdentifier" = ${providerId}
+    )
+      AND NOT EXISTS (
+        SELECT 1 FROM "RollupCheckpointProposer" again
+        WHERE again.rollup_address = p.rollup_address
+          AND again.checkpoint_number = p.checkpoint_number
+          AND (again.block_number, again.log_index) > (p.block_number, p.log_index)
+      )
+      AND p.checkpoint_number <= (
+        SELECT last.checkpoint_number FROM "RollupCheckpointProposer" last
+        WHERE last.rollup_address = p.rollup_address
+        ORDER BY last.block_number DESC, last.log_index DESC
+        LIMIT 1
+      )
+  `;
+}
+
+export interface AllRollupPayoutRow {
+  rollup_address: string;
+  coinbase: string;
+  paid: Prisma.Decimal | null;
+}
+
+/** Payouts (not stake returns) each rollup sent to the given coinbases up to its own L1 block, per rollup and coinbase. */
+export function createAllRollupPayoutsQuery(coinbases: string[], upTo: Array<{ rollup: string; block: bigint }>): Prisma.Sql {
+  return Prisma.sql`
+    SELECT t.rollup_address, t.recipient_address AS coinbase, SUM(t.amount) AS paid
+    FROM "RollupRewardTransfer" t
+    JOIN unnest(${upTo.map((u) => u.rollup)}::bpchar[], ${upTo.map((u) => u.block)}::bigint[]) AS u(rollup_address, block_number)
+      ON u.rollup_address = t.rollup_address
+     AND t.block_number <= u.block_number
+    WHERE t.kind = 'payout'
+      AND t.recipient_address = ANY(${coinbases}::bpchar[])
+    GROUP BY t.rollup_address, t.recipient_address
+  `;
+}

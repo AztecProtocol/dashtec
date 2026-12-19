@@ -36,6 +36,7 @@ const STAKE_RETURN_EVENTS = RollupABI.filter(
 );
 /** Multicall3, same address on every EVM chain. */
 const MULTICALL3 = '0xcA11bde05977b3631167028862bE2a173976CA11' as Address;
+export const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
 /** Materializer cursor of RollupAssetTransfer, per rollup. */
 const TRANSFER_CHECKPOINT = 'rollup_asset_transfer';
 /**
@@ -137,7 +138,7 @@ async function chainView(rollupAddress: Address): Promise<ChainView | null> {
  * Unclaimed rewards of each coinbase at the view's head, in one multicall, cached per head.
  * Returns null when any read fails, so the caller can leave the totals out instead of showing a low number.
  */
-async function unclaimedRewards(rollupAddress: Address, coinbases: string[], head: bigint): Promise<Map<string, bigint> | null> {
+export async function unclaimedRewards(rollupAddress: Address, coinbases: string[], head: bigint): Promise<Map<string, bigint> | null> {
   // Values are copied out before any await: a request at a newer head can replace the cache meanwhile.
   const cached = unclaimedCache.get(rollupAddress);
   const out = new Map<string, bigint>();
@@ -170,7 +171,8 @@ async function unclaimedRewards(rollupAddress: Address, coinbases: string[], hea
     logger.warn('Failed to read unclaimed rewards', { error: serializeError(error) });
     return null;
   }
-  // Keep the results only for the newest head: an older one is never read again.
+  // Keep the results only for the newest head. The all-rollups card reads an older one (its collector's
+  // cursor), so on the active rollup its values are read each time.
   const current = unclaimedCache.get(rollupAddress);
   if (!current || current.head < head) unclaimedCache.set(rollupAddress, { head, values: new Map(out) });
   else if (current.head === head) for (const [c, v] of out) current.values.set(c, v);
@@ -195,34 +197,16 @@ async function rateHistories(providerIds: string[]): Promise<Map<string, RateHis
 }
 
 /**
- * Reward totals of a provider's sequencers on one rollup, over every coinbase they proposed with, at one
- * recent L1 head. Commission per coinbase: a split contract at its fixed rate, any other coinbase at the
- * provider's rate in force at each proposal. Null when they never proposed there or a chain read fails.
+ * Commission on each coinbase's earned rewards for a provider: a split contract at its fixed rate (its
+ * creator's rate at its first stake), any other coinbase at the provider's rate in force at each proposal.
  */
-export async function getProviderRewards(rollupAddress: string, providerId: string): Promise<ProviderRewards | null> {
-  const rollup = rollupAddress.toLowerCase() as Address;
-  const proposals = await prisma.$queryRaw<CoinbaseProposalRow[]>(createProposalCoinbasesQuery(rollup, providerId));
-  const proposalsBy = new Map<string, ChainPosition[]>();
-  for (const p of proposals) {
-    const coinbase = p.coinbase.trim();
-    if (coinbase === '0x0000000000000000000000000000000000000000') continue;
-    const position = { block: BigInt(p.block_number), logIndex: Number(p.log_index) };
-    const list = proposalsBy.get(coinbase);
-    if (list) list.push(position);
-    else proposalsBy.set(coinbase, [position]);
-  }
-  const coinbases = [...proposalsBy.keys()];
-  if (coinbases.length === 0) return null;
-
-  const view = await chainView(rollup);
-  if (!view) return null;
-  const [claimedRows, unclaimed, splitRows] = await Promise.all([
-    prisma.$queryRaw<ClaimedRow[]>(createClaimedRewardsQuery(rollup, coinbases, view.dbUpTo)),
-    unclaimedRewards(rollup, coinbases, view.head),
-    prisma.$queryRaw<SplitCoinbaseRow[]>(createSplitCoinbasesQuery(coinbases)),
-  ]);
-  if (unclaimed === null) return null;
-
+export async function coinbaseCommissions(
+  providerId: string,
+  items: Array<{ coinbase: string; earned: bigint; proposals: ChainPosition[] }>,
+): Promise<bigint[]> {
+  const splitRows = items.length
+    ? await prisma.$queryRaw<SplitCoinbaseRow[]>(createSplitCoinbasesQuery([...new Set(items.map((i) => i.coinbase))]))
+    : [];
   // A sequencer can propose with a split that another provider created: that split still pays its creator
   // the creator's rate, so the creator's history prices it.
   const splits = new Map(
@@ -233,22 +217,52 @@ export async function getProviderRewards(rollupAddress: string, providerId: stri
   );
   const histories = await rateHistories([...new Set([providerId, ...[...splits.values()].map((s) => s.providerId)])]);
   const noHistory: RateHistory = { currentBps: 0, changes: [] };
+  return items.map((i) => {
+    const split = splits.get(i.coinbase);
+    return commissionForCoinbase(i.earned, {
+      splitBps: split ? rateAtBlock(histories.get(split.providerId) ?? noHistory, split.created) : null,
+      proposals: i.proposals,
+      history: histories.get(providerId) ?? noHistory,
+    });
+  });
+}
+
+/**
+ * Reward totals of a provider's sequencers on one rollup, over every coinbase they proposed with, at one
+ * recent L1 head. Commission per coinbase: see coinbaseCommissions. Null when they never proposed there
+ * or a chain read fails.
+ */
+export async function getProviderRewards(rollupAddress: string, providerId: string): Promise<ProviderRewards | null> {
+  const rollup = rollupAddress.toLowerCase() as Address;
+  const proposals = await prisma.$queryRaw<CoinbaseProposalRow[]>(createProposalCoinbasesQuery(rollup, providerId));
+  const proposalsBy = new Map<string, ChainPosition[]>();
+  for (const p of proposals) {
+    const coinbase = p.coinbase.trim();
+    if (coinbase === ZERO_ADDRESS) continue;
+    const position = { block: BigInt(p.block_number), logIndex: Number(p.log_index) };
+    const list = proposalsBy.get(coinbase);
+    if (list) list.push(position);
+    else proposalsBy.set(coinbase, [position]);
+  }
+  const coinbases = [...proposalsBy.keys()];
+  if (coinbases.length === 0) return null;
+
+  const view = await chainView(rollup);
+  if (!view) return null;
+  const [claimedRows, unclaimed] = await Promise.all([
+    prisma.$queryRaw<ClaimedRow[]>(createClaimedRewardsQuery(rollup, coinbases, view.dbUpTo)),
+    unclaimedRewards(rollup, coinbases, view.head),
+  ]);
+  if (unclaimed === null) return null;
   const claimedInDb = new Map(claimedRows.map((r) => [r.coinbase.trim(), BigInt(r.claimed?.toFixed(0) ?? '0')]));
 
-  return rewardTotals(
-    coinbases.map((coinbase) => {
-      const claimed = (claimedInDb.get(coinbase) ?? 0n) + (view.gapClaims.get(coinbase) ?? 0n);
-      const unclaimedNow = unclaimed.get(coinbase) ?? 0n;
-      const split = splits.get(coinbase);
-      const splitBps = split ? rateAtBlock(histories.get(split.providerId) ?? noHistory, split.created) : null;
-      const commission = commissionForCoinbase(claimed + unclaimedNow, {
-        splitBps,
-        proposals: proposalsBy.get(coinbase) ?? [],
-        history: histories.get(providerId) ?? noHistory,
-      });
-      return { claimed, unclaimed: unclaimedNow, commission };
-    }),
-  );
+  const amounts = coinbases.map((coinbase) => {
+    const claimed = (claimedInDb.get(coinbase) ?? 0n) + (view.gapClaims.get(coinbase) ?? 0n);
+    const unclaimedNow = unclaimed.get(coinbase) ?? 0n;
+    return { coinbase, claimed, unclaimed: unclaimedNow, earned: claimed + unclaimedNow, proposals: proposalsBy.get(coinbase) ?? [] };
+  });
+  const commissions = await coinbaseCommissions(providerId, amounts);
+  return rewardTotals(amounts.map((a, i) => ({ claimed: a.claimed, unclaimed: a.unclaimed, commission: commissions[i] })));
 }
 
 export interface L1GasResult {

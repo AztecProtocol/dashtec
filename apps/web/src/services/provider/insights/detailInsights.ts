@@ -24,6 +24,7 @@ import { dailyTrend, dutyMark, toWindowPerformance } from './math';
 import { networkSummary, providerFlags, providerWindowPerformance, sumsFromRow, type WindowContext } from './listInsights';
 import { getTakeRateHistory } from './takeRateHistory';
 import { getProviderL1Gas, getProviderRewards } from './rewards';
+import { getProviderAllRollupRewards } from './allRollupRewards';
 import { getExitableAt } from '@/services/validator/exitReadiness';
 import { VALIDATOR_STATUS } from '@/utils/constants';
 import { getRollupRegistry } from '@/services/rollupRegistry';
@@ -55,7 +56,7 @@ export async function enrichProviderDetail(detail: ProviderDetail, ctx: WindowCo
   const attesters = detail.attesters.map((a) => a.address.toLowerCase());
 
   const validating = detail.attesters.filter((a) => a.status === VALIDATOR_STATUS.ACTIVE).map((a) => a.address.toLowerCase());
-  const [perfMap, networkActive, ownEpochs, netEpochs, statusRows, slashRows, seqSums, dutyRows, splits, takeRateHistory, rewards, l1Gas] = await Promise.all([
+  const [perfMap, networkActive, ownEpochs, netEpochs, statusRows, slashRows, seqSums, dutyRows, splits, takeRateHistory, rewards, l1Gas, allRollupRewards] = await Promise.all([
     providerWindowPerformance(ctx, [id]),
     prisma.$queryRaw<NetworkActiveRow[]>(createNetworkActiveQuery({ rollupAddresses: [ctx.rollup], isActiveRollup })),
     prisma.$queryRaw<EpochSumsRow[]>(createProviderEpochSumsQuery(ctx.rollup, ctx.fromEpoch, ctx.toEpoch, id)),
@@ -81,6 +82,10 @@ export async function enrichProviderDetail(detail: ProviderDetail, ctx: WindowCo
         return null;
       },
     ),
+    getProviderAllRollupRewards(id).catch((error: unknown) => {
+      logger.warn('Provider all-rollup rewards failed', { provider: id, error: serializeError(error) });
+      return null;
+    }),
   ]);
 
   // Exiting sequencers: when their withdrawal can be finalized (live from their own rollup).
@@ -139,6 +144,7 @@ export async function enrichProviderDetail(detail: ProviderDetail, ctx: WindowCo
     takeRateHistory,
     rewards: rewards ? { ...rewards, rollupLabel: rollupLabel.get(ctx.rollup) ?? ctx.rollup.slice(0, 8) } : null,
     l1Gas: l1Gas?.provider ?? null,
+    allRollupRewards,
     attesters: detail.attesters.map((a) => {
       const key = a.address.toLowerCase();
       const marks = (dutiesBy.get(key) ?? [])

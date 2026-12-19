@@ -115,6 +115,34 @@ export interface ProviderRewards {
   commission: string;
 }
 
+/** Reward totals of one rollup inside ProviderAllRollupRewards, in AZTEC wei. */
+export interface RollupRewardTotals {
+  rollupAddress: string;
+  rollupLabel: string;
+  earned: string;
+  claimed: string;
+  unclaimed: string;
+  commission: string;
+}
+
+/**
+ * Reward totals of a provider's keys on every rollup since the first one, in AZTEC wei.
+ * complete is false while the reward history of a rollup is not up to date; the totals are left out then,
+ * and also when no proposal of the keys could be read.
+ */
+export interface ProviderAllRollupRewards {
+  complete: boolean;
+  coinbases?: number;
+  /** proposals whose coinbase could not be read: their rewards are not in the totals */
+  unreadProposals?: number;
+  earned?: string;
+  claimed?: string;
+  unclaimed?: string;
+  commission?: string;
+  /** rollups where the keys proposed, oldest first */
+  byRollup?: RollupRewardTotals[];
+}
+
 /** L1 gas the provider's sequencers paid for proposal transactions in the window, in ETH wei. */
 export interface ProviderL1Gas {
   gasWei: string;

@@ -16,6 +16,7 @@ import type {
   DutyMark,
   NetworkWindowSummary,
   ProviderRewards,
+  ProviderAllRollupRewards,
   ProviderL1Gas,
 } from './providerInsights';
 
@@ -140,6 +141,8 @@ export interface ProviderDetail {
   takeRateHistory?: TakeRateChange[];
   /** Selected rollup, since the first proposal. Null when there is nothing to show or the live read failed. */
   rewards?: ProviderRewards | null;
+  /** reward totals on every rollup since the first one */
+  allRollupRewards?: ProviderAllRollupRewards | null;
   /** Active rollup only, selected window. */
   l1Gas?: ProviderL1Gas | null;
 }

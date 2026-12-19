@@ -39,6 +39,7 @@ import { SequencerInsightsTable } from './insights/SequencerInsightsTable';
 import { SlashEventsCard } from './insights/SlashEventsCard';
 import { CommissionHistoryCard } from './insights/CommissionHistoryCard';
 import { RewardsCard } from './insights/RewardsCard';
+import { AllRollupRewardsCard } from './insights/AllRollupRewardsCard';
 import { L1GasCard } from './insights/L1GasCard';
 
 interface ProviderDetailPageContentProps {
@@ -739,6 +740,11 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
           <div className={`grid gap-4 mt-10 ${provider.rewards && provider.l1Gas ? 'lg:grid-cols-[3fr_2fr]' : ''}`}>
             {provider.rewards && <RewardsCard rewards={provider.rewards} />}
             {provider.l1Gas && <L1GasCard gas={provider.l1Gas} window={view.window} />}
+          </div>
+        )}
+        {provider.allRollupRewards && (
+          <div className={provider.rewards || provider.l1Gas ? '' : 'mt-6'}>
+            <AllRollupRewardsCard rewards={provider.allRollupRewards} />
           </div>
         )}
 
