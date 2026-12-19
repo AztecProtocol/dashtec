@@ -16,8 +16,8 @@ import {
   type SplitRow,
   type StatusCountRow,
 } from '@/db/queries/providerInsights';
-import { createNetworkAggregatesQuery } from '@/db/queries/providers';
-import type { NetworkAggregatesRow } from '@/types/queries/providers';
+import { createNetworkActiveQuery } from '@/db/queries/providers';
+import type { NetworkActiveRow } from '@/types/queries/providers';
 import type { ProviderDetail } from '@/types';
 import type { DutyMark, ProviderLifecycle, SlashEvent } from '@/types/api/providerInsights';
 import { dailyTrend, dutyMark, toWindowPerformance } from './math';
@@ -55,9 +55,9 @@ export async function enrichProviderDetail(detail: ProviderDetail, ctx: WindowCo
   const attesters = detail.attesters.map((a) => a.address.toLowerCase());
 
   const activeCount = detail.attesters.filter((a) => a.status === VALIDATOR_STATUS.ACTIVE).length;
-  const [perfMap, aggregates, ownEpochs, netEpochs, statusRows, slashRows, seqSums, dutyRows, splits, takeRateHistory, rewards, l1Gas] = await Promise.all([
+  const [perfMap, networkActive, ownEpochs, netEpochs, statusRows, slashRows, seqSums, dutyRows, splits, takeRateHistory, rewards, l1Gas] = await Promise.all([
     providerWindowPerformance(ctx, [id]),
-    prisma.$queryRaw<NetworkAggregatesRow[]>(createNetworkAggregatesQuery({ rollupAddresses: [ctx.rollup], isActiveRollup })),
+    prisma.$queryRaw<NetworkActiveRow[]>(createNetworkActiveQuery({ rollupAddresses: [ctx.rollup], isActiveRollup })),
     prisma.$queryRaw<EpochSumsRow[]>(createProviderEpochSumsQuery(ctx.rollup, ctx.fromEpoch, ctx.toEpoch, id)),
     prisma.$queryRaw<EpochSumsRow[]>(createNetworkEpochSumsQuery(ctx.rollup, ctx.fromEpoch, ctx.toEpoch)),
     prisma.$queryRaw<StatusCountRow[]>(createProviderStatusCountsQuery(id, ctx.since)),
@@ -94,12 +94,12 @@ export async function enrichProviderDetail(detail: ProviderDetail, ctx: WindowCo
       )
     : new Map<string, number>();
 
-  const agg = aggregates[0];
-  const network = await networkSummary(ctx, n(agg?.active_sequencers));
+  const active = networkActive[0];
+  const network = await networkSummary(ctx, n(active?.active_sequencers));
   const flags = await providerFlags(
     ctx,
     [{ identifier: id, registeredAt: Math.floor(new Date(detail.createdAt).getTime() / 1000), activeStaked: validatingStake(detail) }],
-    n(agg?.active_staked),
+    n(active?.active_staked),
   );
 
   const lifecycle: ProviderLifecycle = { active: 0, queued: 0, exiting: 0, exited: 0, zombie: 0, joinedInWindow: 0, leftInWindow: 0 };

@@ -63,7 +63,7 @@ export function useProviderTable(
   }, [debouncedSearchTerm]);
 
   // Fetch data with server-side pagination
-  const { data: response, isLoading, error } = useProviders({
+  const { data: response, isLoading, isPlaceholderData, error } = useProviders({
     page: currentPage,
     limit: itemsPerPage,
     search: debouncedSearchTerm || undefined,
@@ -107,6 +107,8 @@ export function useProviderTable(
     providers,
     allProviders: providers,
     isLoading,
+    /** the rows are those of the previous request while the next one runs */
+    isPlaceholderData,
     error,
     aggregates,
     network,

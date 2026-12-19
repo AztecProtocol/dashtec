@@ -93,7 +93,7 @@ export interface ProviderAttester {
   windowPerformance?: WindowPerformance;
   recentDuties?: DutyMark[];
   splitContract?: string | null;
-  /** Exiting only: unix seconds from which the withdrawal can be finalized (live from the rollup). */
+  /** Exiting only: unix seconds from which the withdrawal can be finalized (live from the rollup and Governance). */
   exitableAt?: number;
   /** Active rollup only: ETH wei paid for this sequencer's proposals in the window. */
   l1GasWei?: string | null;

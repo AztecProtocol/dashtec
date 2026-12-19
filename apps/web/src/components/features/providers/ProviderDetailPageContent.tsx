@@ -61,7 +61,7 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
   const view = useProviderViewParams();
   const [epochLimit, setEpochLimit] = useState(30);
   const [trendMetric, setTrendMetric] = useState<'attestation' | 'proposal'>('attestation');
-  const { data: provider, isLoading, error } = useProviderDetail(identifier, epochLimit, rollupParam, {
+  const { data: provider, isLoading, isPlaceholderData, error } = useProviderDetail(identifier, epochLimit, rollupParam, {
     window: view.window,
   });
 
@@ -94,6 +94,7 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
     itemsPerPage: 10,
     enableSort: true,
     enableSearch: true,
+    sortByWindowRates: true, // SequencerInsightsTable; without insights there are no window rates
   });
 
   const {
@@ -315,7 +316,7 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
 
   return (
     <PageTransitionWrapper>
-      <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <main aria-busy={isPlaceholderData} className={`container mx-auto px-4 sm:px-6 lg:px-8 py-8 transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`}>
         {/* Back Link + view controls */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Link

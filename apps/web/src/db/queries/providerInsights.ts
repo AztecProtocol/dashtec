@@ -1,4 +1,5 @@
 import { Prisma } from '@dashtec/database';
+import { VALIDATOR_STATUS } from '@/utils/constants';
 
 /**
  * Queries for the provider view (window performance, recent epochs, trend, slashes).
@@ -262,15 +263,25 @@ export interface StatusCountRow {
   left: bigint;
 }
 
-/** Sequencer status counts of one provider, plus activations and exits since `since`. */
+/**
+ * Sequencer status counts of one provider, plus activations and exits since `since`. An exit is a started
+ * withdrawal, or an ejection: a sequencer that is a zombie now and was slashed in that time.
+ */
 export function createProviderStatusCountsQuery(providerId: string, since: Date): Prisma.Sql {
   return Prisma.sql`
     SELECT v.status,
            COUNT(*) AS n,
            COUNT(*) FILTER (WHERE v.activation_date >= ${since}) AS joined,
-           COUNT(*) FILTER (WHERE v.exit_date >= ${since}) AS left
+           COUNT(*) FILTER (WHERE w.address IS NOT NULL OR (v.status = ${VALIDATOR_STATUS.ZOMBIE} AND s.address IS NOT NULL)) AS left
     FROM "MaterializerProviderValidatorList" mpvl
     JOIN "Validator" v ON v.address = mpvl."attesterAddress"
+    LEFT JOIN (
+      SELECT DISTINCT attester_address AS address FROM "MaterializedValidatorWithdrawInitiated"
+      WHERE "timestamp" >= ${Math.floor(since.getTime() / 1000)}
+    ) w ON w.address = v.address
+    LEFT JOIN (
+      SELECT DISTINCT attester_address AS address FROM "SlashSlashed" WHERE slashed_date >= ${since}
+    ) s ON s.address = v.address
     WHERE mpvl."providerIdentifier" = ${providerId}
     GROUP BY v.status
   `;
