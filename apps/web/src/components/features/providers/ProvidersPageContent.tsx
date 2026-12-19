@@ -199,6 +199,7 @@ export function ProvidersPageContent() {
     providers: paginatedProviders,
     allProviders,
     isLoading,
+    isPlaceholderData,
     error,
     aggregates,
     network,
@@ -311,7 +312,7 @@ export function ProvidersPageContent() {
             </p>
           </div>
         ) : (
-          <>
+          <div aria-busy={isPlaceholderData} className={`transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`}>
             {/* Mobile Card View */}
             <div className="md:hidden space-y-3">
               {isLoading ? (
@@ -453,7 +454,7 @@ export function ProvidersPageContent() {
                 </table>
               </div>
             </div>
-          </>
+          </div>
         )}
 
         {/* Pagination Footer */}

@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type Query } from '@tanstack/react-query';
 import { ProvidersApiResponse } from '@/types';
 
 /**
@@ -31,6 +31,12 @@ async function fetchProviders(params: {
   return response.json();
 }
 
+/** Keeps the list on screen while another page, sort, search or window loads; not for another rollup. */
+export function keepProviderList(rollup?: string) {
+  return (previous: ProvidersApiResponse | undefined, query: Pick<Query, 'queryKey'> | undefined) =>
+    query && (query.queryKey[1] as { rollup?: string }).rollup === rollup ? previous : undefined;
+}
+
 /**
  * Hook to fetch providers with server-side pagination, filtering, and rollup scoping
  */
@@ -47,5 +53,6 @@ export function useProviders(params: {
     queryKey: ['providers', params],
     queryFn: () => fetchProviders(params),
     staleTime: 1000 * 60 * 5,
+    placeholderData: keepProviderList(params.rollup),
   });
 }

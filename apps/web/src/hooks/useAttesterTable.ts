@@ -11,6 +11,8 @@ interface UseAttesterTableOptions {
   enableSearch?: boolean;
   initialSortField?: SortField;
   initialSortDirection?: SortDirection;
+  /** The table shows the rates of the selected window: sort by them when present. */
+  sortByWindowRates?: boolean;
 }
 
 /**
@@ -24,6 +26,7 @@ export const useAttesterTable = ({
   enableSearch = false,
   initialSortField = 'attestationRate',
   initialSortDirection = 'desc',
+  sortByWindowRates = false,
 }: UseAttesterTableOptions) => {
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
@@ -105,9 +108,9 @@ export const useAttesterTable = ({
             bValue = parseFloat(b.balance || '0');
             break;
           case 'attestationRate': {
-            // Sort by rate first, then by volume. The provider view sends window rates; use them when present.
-            const aRate = a.windowPerformance ? (a.windowPerformance.attestationRate ?? -1) : parseFloat(a.attestationRate);
-            const bRate = b.windowPerformance ? (b.windowPerformance.attestationRate ?? -1) : parseFloat(b.attestationRate);
+            // Sort by rate first, then by volume.
+            const aRate = sortByWindowRates && a.windowPerformance ? (a.windowPerformance.attestationRate ?? -1) : parseFloat(a.attestationRate);
+            const bRate = sortByWindowRates && b.windowPerformance ? (b.windowPerformance.attestationRate ?? -1) : parseFloat(b.attestationRate);
             if (aRate !== bRate) {
               aValue = aRate;
               bValue = bRate;
@@ -119,9 +122,9 @@ export const useAttesterTable = ({
             break;
           }
           case 'blockSuccessRate': {
-            // Sort by rate first, then by volume. The provider view sends window rates; use them when present.
-            const aRate = a.windowPerformance ? (a.windowPerformance.proposalRate ?? -1) : parseFloat(a.blockSuccessRate);
-            const bRate = b.windowPerformance ? (b.windowPerformance.proposalRate ?? -1) : parseFloat(b.blockSuccessRate);
+            // Sort by rate first, then by volume.
+            const aRate = sortByWindowRates && a.windowPerformance ? (a.windowPerformance.proposalRate ?? -1) : parseFloat(a.blockSuccessRate);
+            const bRate = sortByWindowRates && b.windowPerformance ? (b.windowPerformance.proposalRate ?? -1) : parseFloat(b.blockSuccessRate);
             if (aRate !== bRate) {
               aValue = aRate;
               bValue = bRate;
@@ -153,7 +156,7 @@ export const useAttesterTable = ({
       const bAttestations = b.attestationsSuccessful + b.attestationsMissed;
       return bAttestations - aAttestations;
     });
-  }, [attesters, sortField, sortDirection, searchQuery, enableSort, enableSearch]);
+  }, [attesters, sortField, sortDirection, searchQuery, enableSort, enableSearch, sortByWindowRates]);
 
   /**
    * Calculate pagination
