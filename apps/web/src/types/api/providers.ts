@@ -3,6 +3,19 @@
  */
 
 import { BaseApiResponse } from './base';
+import type {
+  PerformanceWindow,
+  WindowPerformance,
+  ProviderFlag,
+  WindowCoverage,
+  TrendPoint,
+  ProviderLifecycle,
+  SlashEvent,
+  TakeRateChange,
+  EpochDuties,
+  DutyMark,
+  NetworkWindowSummary,
+} from './providerInsights';
 
 /**
  * Provider metadata
@@ -32,6 +45,11 @@ export interface ProviderListItem {
   totalStaked: number;
   activeStaked: number;
   metadata: ProviderMetadata;
+  window?: PerformanceWindow;
+  performance?: WindowPerformance;
+  flags?: ProviderFlag[];
+  /** last epochs, oldest first; duties of all sequencers combined */
+  recentEpochs?: EpochDuties[];
 }
 
 /**
@@ -70,6 +88,11 @@ export interface ProviderAttester {
   blockSuccessRate: string;
   performanceHistory?: PerformanceHistoryEntry[];
   isInQueue: boolean;
+  windowPerformance?: WindowPerformance;
+  recentDuties?: DutyMark[];
+  splitContract?: string | null;
+  /** Exiting only: unix seconds from which the withdrawal can be finalized (live from the rollup and Governance). */
+  exitableAt?: number;
 }
 
 /**
@@ -102,6 +125,15 @@ export interface ProviderDetail {
     rollupAddress: string;
     remainingCount: number;
   }>;
+  window?: PerformanceWindow;
+  performance?: WindowPerformance;
+  networkPerformance?: WindowPerformance;
+  flags?: ProviderFlag[];
+  coverage?: WindowCoverage;
+  trend?: TrendPoint[];
+  lifecycle?: ProviderLifecycle;
+  slashEvents?: SlashEvent[];
+  takeRateHistory?: TakeRateChange[];
 }
 
 /**
@@ -126,6 +158,7 @@ export interface ProvidersApiResponse extends BaseApiResponse {
     totalPages: number;
   };
   aggregates?: ProviderAggregates;
+  network?: NetworkWindowSummary;
 }
 
 /**
