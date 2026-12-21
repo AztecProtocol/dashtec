@@ -1,15 +1,12 @@
 import { ponder } from 'ponder:registry';
-import { decodeFunctionData, toFunctionSelector } from 'viem';
-import { Multicall3ABI, RollupABI, ProposeABI } from '@dashtec/shared-types/abis';
 import { l2BlockProposed } from 'ponder:schema';
 // [DISABLED] Sync replaced by materializer
 // import { insertL2BlockProposed } from '../../sync/blocks';
 import { createLogger, normalizeAddress } from '@dashtec/shared-utils';
 import { logBlockHash } from '../../lib/block-hash';
+import { decodeProposeHeader } from '../../lib/propose-decoder';
 
 const logger = createLogger('L2BlockProposedHandler');
-
-const PROPOSE_SELECTOR = toFunctionSelector(ProposeABI);
 
 ponder.on('Rollup:L2BlockProposed', async ({ event, context }) => {
   const { db } = context;
@@ -20,48 +17,12 @@ ponder.on('Rollup:L2BlockProposed', async ({ event, context }) => {
   let coinbase: string = '0x0000000000000000000000000000000000000000';
 
   try {
-    const txInput = event.transaction.input;
-
-    try {
-      const { args: multicallArgs } = decodeFunctionData({
-        abi: Multicall3ABI,
-        data: txInput,
-      });
-
-      const calls = multicallArgs[0] as { target: string; allowFailure: boolean; callData: string }[];
-
-      for (const call of calls) {
-        if (call.callData.startsWith(PROPOSE_SELECTOR)) {
-          const { args: proposeArgs } = decodeFunctionData({
-            abi: RollupABI,
-            data: call.callData as `0x${string}`,
-          });
-
-          const proposalArgs = proposeArgs[0] as any;
-          slotNumber = proposalArgs.header.slotNumber;
-          coinbase = normalizeAddress(proposalArgs.header.coinbase);
-
-          logger.debug(`Decoded propose() from multicall: slot=${slotNumber}, coinbase=${coinbase}`);
-          break;
-        }
-      }
-    } catch {
-      try {
-        if (txInput.startsWith(PROPOSE_SELECTOR)) {
-          const { args: proposeArgs } = decodeFunctionData({
-            abi: RollupABI,
-            data: txInput,
-          });
-
-          const proposalArgs = proposeArgs[0] as any;
-          slotNumber = proposalArgs.header.slotNumber;
-          coinbase = normalizeAddress(proposalArgs.header.coinbase);
-
-          logger.debug(`Decoded direct propose(): slot=${slotNumber}, coinbase=${coinbase}`);
-        }
-      } catch (err) {
-        logger.warn(`Failed to decode propose() from tx input`, { txHash: event.transaction.hash, error: err });
-      }
+    const decoded = decodeProposeHeader(event.transaction.input, event.log.address);
+    if (decoded) {
+      slotNumber = decoded.slotNumber;
+      coinbase = decoded.coinbase;
+    } else {
+      logger.warn(`No known propose() call in tx input`, { txHash: event.transaction.hash });
     }
   } catch (err) {
     logger.error(`Error decoding tx input for L2BlockProposed`, { txHash: event.transaction.hash, error: err });

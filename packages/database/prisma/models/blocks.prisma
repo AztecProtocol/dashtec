@@ -79,3 +79,39 @@ model L2ProofVerified {
   @@index([prover_id, transaction_gas, transaction_gas_price], name: "idx_prover_gas")
   @@index([rollup_address])
 }
+
+// Fee asset transfers sent by a rollup: sequencer and prover reward claims and
+// the fee burn. Rewards have no claim event, so these rows are the claim record.
+model RollupAssetTransfer {
+  id                String  @id
+  rollup_address    String  @db.Char(42)
+  recipient_address String  @db.Char(42)
+  token_address     String  @db.Char(42)
+  amount            Decimal @db.Decimal(78, 0)
+  block_number      BigInt
+  log_index         Int
+  transaction_hash  String  @db.Char(66)
+  timestamp         BigInt
+
+  @@unique([transaction_hash, log_index], name: "unique_rollup_asset_transfer_tx_log")
+  @@index([recipient_address])
+  @@index([rollup_address, block_number])
+}
+
+// L1 cost of each proposal transaction on the canonical rollup, from its receipt:
+// execution gas plus blob gas, in wei. sender is the publisher that paid it.
+// The cost is the whole transaction's: a Multicall3 batch that also votes is counted in full.
+model ProposalL1Cost {
+  transaction_hash    String  @id @db.Char(66)
+  rollup_address      String  @db.Char(42)
+  block_number        BigInt
+  sender              String  @db.Char(42)
+  gas_used            BigInt
+  effective_gas_price BigInt
+  blob_gas_used       BigInt
+  blob_gas_price      BigInt
+  fee_wei             Decimal @db.Decimal(78, 0)
+
+  @@index([rollup_address, block_number])
+  @@index([sender])
+}
