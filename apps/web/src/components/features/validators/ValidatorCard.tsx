@@ -17,6 +17,7 @@ import { useWatchlist } from '@/hooks/useWatchlist';
 import { useNotification } from '@/context/NotificationContext';
 import { useStatusColor } from '@/hooks/useStatusColor';
 import { RollupVersionTag } from '@/components/ui/RollupVersionTag';
+import { isReadyToFinalize, READY_TO_FINALIZE_LABEL, readyToFinalizeHint } from '@/utils/exitReadiness';
 
 interface ValidatorCardProps {
   validator: ValidatorPerformance;
@@ -88,6 +89,7 @@ const MetricRow: React.FC<{
 export const ValidatorCard: React.FC<ValidatorCardProps> = ({ validator, showScore = true }) => {
   const router = useRouter();
   const statusClasses = useStatusColor(validator.status);
+  const readyToFinalize = isReadyToFinalize(validator.status, validator.exitableAt);
   const { networkConfig: config } = useApp();
   const stakingTokenSymbol = config?.stakingTokenSymbol ?? 'STK';
   const stakingTokenDecimals = config?.stakingTokenDecimals ?? 18;
@@ -179,10 +181,10 @@ export const ValidatorCard: React.FC<ValidatorCardProps> = ({ validator, showSco
             </div>
 
             <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-              <Tooltip content={getValidatorStatusDescription(validator.status || '')}>
+              <Tooltip content={readyToFinalize ? readyToFinalizeHint(validator.exitableAt!) : getValidatorStatusDescription(validator.status || '')}>
                 <span className="inline-flex items-center gap-1.5 text-[11px] font-medium capitalize cursor-help text-slate-600 dark:text-slate-300">
                   <span className={`w-1.5 h-1.5 rounded-full ${statusClasses.dot}`} />
-                  {validator.status}
+                  {readyToFinalize ? READY_TO_FINALIZE_LABEL : validator.status}
                 </span>
               </Tooltip>
               <RollupVersionTag rollupAddress={validator.rollupAddress} />

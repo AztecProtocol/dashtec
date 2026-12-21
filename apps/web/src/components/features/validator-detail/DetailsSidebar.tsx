@@ -13,6 +13,7 @@ import { getValidatorStatusDescription } from '@/utils/constants';
 import { useApp } from '@/context/AppContext';
 import { CoinbaseCheckModal } from './CoinbaseCheckModal';
 import { useStatusColor } from '@/hooks/useStatusColor';
+import { isReadyToFinalize, READY_TO_FINALIZE_LABEL, readyToFinalizeHint } from '@/utils/exitReadiness';
 
 interface DetailsSidebarProps {
   validator: Validator;
@@ -27,6 +28,7 @@ export const DetailsSidebar: React.FC<DetailsSidebarProps> = ({ validator, isOwn
   const lastAttestationSlot = validator?.recentAttestations?.[0]?.slot;
   const lastProposalSlot = validator?.proposalHistory?.[0]?.slot;
   const statusClasses = useStatusColor(validator.status);
+  const readyToFinalize = isReadyToFinalize(validator.status, validator.exitableAt);
   const [isCoinbaseModalOpen, setIsCoinbaseModalOpen] = useState(false);
 
   const { formatted: balanceFormatted } = useMemo(() =>
@@ -86,10 +88,10 @@ export const DetailsSidebar: React.FC<DetailsSidebarProps> = ({ validator, isOwn
                 label="Status"
                 Icon={TagIcon}
                 value={
-                  <Tooltip content={getValidatorStatusDescription(validator.status)}>
+                  <Tooltip content={readyToFinalize ? readyToFinalizeHint(validator.exitableAt!) : getValidatorStatusDescription(validator.status)}>
                     <span className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md cursor-help ${statusClasses.bg} ${statusClasses.text}`}>
                       <span className={`w-2 h-2 rounded-full ${statusClasses.dot}`}></span>
-                      {validator.status.replace('_', ' ').replace('-', ' ')}
+                      {readyToFinalize ? READY_TO_FINALIZE_LABEL : validator.status.replace('_', ' ').replace('-', ' ')}
                     </span>
                   </Tooltip>
                 }

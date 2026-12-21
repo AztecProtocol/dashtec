@@ -27,10 +27,25 @@ import {
 import { Tooltip } from '@/components/ui/Tooltip';
 import { PaginationControls } from '@/components/ui/PaginationControls';
 import { ProviderAvatar } from '@/components/ui/ProviderAvatar';
+import { useProviderViewParams } from '@/hooks/useProviderViewParams';
+import { WINDOW_LABEL } from '@/utils/providerInsights';
+import { WindowSelector } from './insights/WindowSelector';
+import { FlagBadges } from './insights/FlagBadges';
+import { CoverageNote } from './insights/CoverageNote';
+import { PerformanceTiles } from './insights/PerformanceTiles';
+import { TrendChart } from './insights/TrendChart';
+import { LifecycleStrip } from './insights/LifecycleStrip';
+import { SequencerInsightsTable } from './insights/SequencerInsightsTable';
+import { SlashEventsCard } from './insights/SlashEventsCard';
+import { CommissionHistoryCard } from './insights/CommissionHistoryCard';
+import { RewardsCard } from './insights/RewardsCard';
+import { AllRollupRewardsCard } from './insights/AllRollupRewardsCard';
+import { L1GasCard } from './insights/L1GasCard';
 
 interface ProviderDetailPageContentProps {
   identifier: string;
 }
+
 
 const EPOCH_LIMIT_OPTIONS = [
   { label: 'Last 10 Epochs', value: 10 },
@@ -44,8 +59,12 @@ const EPOCH_LIMIT_OPTIONS = [
 export function ProviderDetailPageContent({ identifier }: ProviderDetailPageContentProps) {
   const { networkConfig: config } = useApp();
   const { rollupParam } = useRollupFilter();
+  const view = useProviderViewParams();
   const [epochLimit, setEpochLimit] = useState(30);
-  const { data: provider, isLoading, error } = useProviderDetail(identifier, epochLimit, rollupParam);
+  const [trendMetric, setTrendMetric] = useState<'attestation' | 'proposal'>('attestation');
+  const { data: provider, isLoading, isPlaceholderData, error } = useProviderDetail(identifier, epochLimit, rollupParam, {
+    window: view.window,
+  });
 
   /** Split attesters into managed (active) vs queued */
   const { managedAttesters, queuedAttesters } = useMemo(() => {
@@ -76,6 +95,7 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
     itemsPerPage: 10,
     enableSort: true,
     enableSearch: true,
+    sortByWindowRates: true, // SequencerInsightsTable; without insights there are no window rates
   });
 
   const {
@@ -101,6 +121,9 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
     setEpochLimit(value);
     setCurrentPage(1);
   };
+
+  /** The provider-view sections render only when the API returns their fields. */
+  const hasInsights = !!provider?.performance;
 
   // Calculate status distribution for managed (non-queued) attesters only
   const statusDistribution = useMemo(() => {
@@ -294,16 +317,21 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
 
   return (
     <PageTransitionWrapper>
-      <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        {/* Back Link */}
-        <div className="mb-6">
+      <main aria-busy={isPlaceholderData} className={`container mx-auto px-4 sm:px-6 lg:px-8 py-8 transition-opacity ${isPlaceholderData ? 'opacity-60' : ''}`}>
+        {/* Back Link + view controls */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <Link
-            href="/providers"
+            href={view.hrefWithView('/providers')}
             className="inline-flex items-center gap-2 sm:gap-3 p-2 sm:p-3 bg-white/60 dark:bg-slate-700/40 backdrop-blur-sm rounded-lg sm:rounded-xl border border-white/30 dark:border-slate-600/30 hover:bg-white/80 dark:hover:bg-slate-700/60 transition-all duration-300 hover:shadow-lg"
           >
             <ArrowLeftIcon className="h-4 w-4 text-brand-violet dark:text-accent-purple-light" />
             <span className="text-sm font-medium text-slate-700 dark:text-slate-200">Back to Providers</span>
           </Link>
+          {hasInsights && (
+            <div className="flex flex-wrap items-center gap-4">
+              <WindowSelector value={view.window} onChange={view.setWindow} />
+            </div>
+          )}
         </div>
 
         {/* Provider Info Card */}
@@ -328,9 +356,12 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
                     <h1 className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
                       {provider.metadata.name || `Provider ${provider.identifier}`}
                     </h1>
-                    <p className="text-slate-500 dark:text-slate-400 text-sm font-mono">
-                      ID: {provider.identifier}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-slate-500 dark:text-slate-400 text-sm font-mono">
+                        ID: {provider.identifier}
+                      </p>
+                      {provider.flags && provider.flags.length > 0 && <FlagBadges flags={provider.flags} />}
+                    </div>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 mb-3">
@@ -441,6 +472,17 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
             </div>
 
             {/* Performance Stats */}
+            {provider.performance ? (
+              <div className="space-y-2">
+                <PerformanceTiles
+                  perf={provider.performance}
+                  network={provider.networkPerformance}
+                  window={view.window}
+                  activeSequencers={provider.activeAttesters}
+                />
+                <CoverageNote coverage={provider.coverage} subject={`this provider, last ${WINDOW_LABEL[view.window]}`} />
+              </div>
+            ) : (
             <div className="space-y-2">
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
                 Cumulative performance (last {epochLimit} epochs participated)
@@ -493,8 +535,39 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
                 </div>
               </div>
             </div>
+            )}
           </div>
         </div>
+
+        {provider.trend && (
+          <div className="bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 p-4 mb-6">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                Performance trend · last {WINDOW_LABEL[view.window]}
+              </div>
+              <div className="inline-flex items-center gap-1 bg-slate-100/60 dark:bg-slate-800/60 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
+                {(['attestation', 'proposal'] as const).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    aria-pressed={trendMetric === m}
+                    onClick={() => setTrendMetric(m)}
+                    className={`px-3 py-1 text-xs font-medium rounded-md ${trendMetric === m ? 'bg-brand-violet text-white' : 'text-slate-600 dark:text-slate-400'}`}
+                  >
+                    {m === 'attestation' ? 'Attestations' : 'Proposals'}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <TrendChart points={provider.trend} metric={trendMetric} />
+          </div>
+        )}
+
+        {provider.lifecycle && (
+          <div className="grid lg:grid-cols-2 gap-4 mb-6">
+            <LifecycleStrip life={provider.lifecycle} window={view.window} />
+          </div>
+        )}
 
         {/* Managed Sequencers Section */}
         <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -528,21 +601,23 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
               )}
             </div>
 
-            {/* Epoch Limit Filter */}
-            <div className="inline-flex items-center gap-2 bg-slate-100/50 dark:bg-slate-800/50 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
-              {EPOCH_LIMIT_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  onClick={() => handleEpochLimitChange(option.value)}
-                  className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${epochLimit === option.value
-                    ? 'bg-brand-violet text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white/50 dark:hover:bg-slate-700/50'
-                    }`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            {/* Epoch Limit Filter (shown when the window selector is not) */}
+            {!hasInsights && (
+              <div className="inline-flex items-center gap-2 bg-slate-100/50 dark:bg-slate-800/50 rounded-lg p-1 border border-slate-200 dark:border-slate-700">
+                {EPOCH_LIMIT_OPTIONS.map((option) => (
+                  <button
+                    key={option.value}
+                    onClick={() => handleEpochLimitChange(option.value)}
+                    className={`px-3 py-1.5 text-xs font-medium rounded-md transition-all ${epochLimit === option.value
+                      ? 'bg-brand-violet text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-white/50 dark:hover:bg-slate-700/50'
+                      }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -582,17 +657,34 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
           <>
             <div className="relative overflow-hidden bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 shadow-lg">
               <div className="relative">
-                <AttesterTable
-                  attesters={paginatedAttesters}
-                  expandedRow={expandedRow}
-                  onToggleRow={handleToggleRow}
-                  stakingTokenDecimals={config?.stakingTokenDecimals || 18}
-                  stakingTokenSymbol={config?.stakingTokenSymbol || 'STK'}
-                  epochLimit={epochLimit}
-                  sortField={sortField}
-                  sortDirection={sortDirection}
-                  onSort={handleSort}
-                />
+                {hasInsights ? (
+                  <SequencerInsightsTable
+                    attesters={paginatedAttesters}
+                    allAttesters={managedAttesters}
+                    network={provider.networkPerformance}
+                    fileName={`provider-${provider.identifier}-sequencers.csv`}
+                    expandedRow={expandedRow}
+                    onToggleRow={handleToggleRow}
+                    sortField={sortField}
+                    sortDirection={sortDirection}
+                    onSort={handleSort}
+                    stakingTokenDecimals={config?.stakingTokenDecimals || 18}
+                    stakingTokenSymbol={config?.stakingTokenSymbol || 'AZTEC'}
+                    epochLimit={epochLimit}
+                  />
+                ) : (
+                  <AttesterTable
+                    attesters={paginatedAttesters}
+                    expandedRow={expandedRow}
+                    onToggleRow={handleToggleRow}
+                    stakingTokenDecimals={config?.stakingTokenDecimals || 18}
+                    stakingTokenSymbol={config?.stakingTokenSymbol || 'STK'}
+                    epochLimit={epochLimit}
+                    sortField={sortField}
+                    sortDirection={sortDirection}
+                    onSort={handleSort}
+                  />
+                )}
               </div>
             </div>
 
@@ -641,6 +733,25 @@ export function ProviderDetailPageContent({ identifier }: ProviderDetailPageCont
                 showingText={`Showing ${queueStartIndex + 1}-${Math.min(queueEndIndex, sortedQueued.length)} of ${sortedQueued.length}`}
               />
             )}
+          </div>
+        )}
+
+        {(provider.rewards || provider.l1Gas) && (
+          <div className={`grid gap-4 mt-10 ${provider.rewards && provider.l1Gas ? 'lg:grid-cols-[3fr_2fr]' : ''}`}>
+            {provider.rewards && <RewardsCard rewards={provider.rewards} />}
+            {provider.l1Gas && <L1GasCard gas={provider.l1Gas} window={view.window} />}
+          </div>
+        )}
+        {provider.allRollupRewards && (
+          <div className={provider.rewards || provider.l1Gas ? '' : 'mt-6'}>
+            <AllRollupRewardsCard rewards={provider.allRollupRewards} />
+          </div>
+        )}
+
+        {(provider.slashEvents || provider.takeRateHistory) && (
+          <div className="grid lg:grid-cols-2 gap-4 mt-10">
+            <SlashEventsCard events={provider.slashEvents ?? []} window={view.window} />
+            <CommissionHistoryCard history={provider.takeRateHistory ?? []} current={provider.takeRate} />
           </div>
         )}
       </main>

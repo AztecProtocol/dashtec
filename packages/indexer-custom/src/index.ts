@@ -5,6 +5,8 @@ import { EpochAggregatesCollector } from './collectors/EpochAggregatesCollector'
 import { ValidatorMigrationCollector } from './collectors/ValidatorMigrationCollector';
 import { ProviderListCollector } from './collectors/ProviderListCollector';
 import { TokenPriceCollector } from './collectors/TokenPriceCollector'
+import { ProposalL1CostCollector } from './collectors/ProposalL1CostCollector';
+import { RollupRewardsHistoryCollector } from './collectors/RollupRewardsHistoryCollector';
 import { createLogger } from '@dashtec/shared-utils';
 
 const logger = createLogger('IndexerCustom');
@@ -22,6 +24,8 @@ const COLLECTOR_FACTORIES = {
   validatorMigration: () => new ValidatorMigrationCollector(),
   providerList: () => new ProviderListCollector(),
   tokenPrice: () => new TokenPriceCollector(),
+  proposalL1Cost: () => new ProposalL1CostCollector(),
+  rollupRewardsHistory: () => new RollupRewardsHistoryCollector(),
 } as const;
 
 function selectedCollectors(): (keyof typeof COLLECTOR_FACTORIES)[] {

@@ -1,0 +1,49 @@
+// Reward history of every rollup since the first one: who proposed each checkpoint with which
+// coinbase, and what each rollup paid out. Written by the rollupRewardsHistory collector
+// (indexer-custom), which reads the chain directly, so it also covers rollups Ponder no longer indexes.
+
+/// One proposal of a checkpoint (L2 block on the first rollup). A checkpoint number proposed again
+/// after a prune keeps both rows: only the latest one can have earned rewards.
+model RollupCheckpointProposer {
+  rollup_address    String  @db.Char(42)
+  checkpoint_number BigInt
+  block_number      BigInt
+  log_index         Int
+  transaction_hash  String  @db.Char(66)
+  /// null: the propose() input had a format the collector could not read (it tries again after a restart)
+  coinbase          String? @db.Char(42)
+  /// getProposerAt(header timestamp): the sequencer (attester) of the slot
+  proposer          String  @db.Char(42)
+
+  @@id([rollup_address, transaction_hash, log_index])
+  @@index([proposer])
+  @@index([rollup_address, checkpoint_number])
+  @@index([rollup_address, block_number, log_index])
+}
+
+/// A fee asset transfer sent by a rollup. kind: "payout" (reward claims and any other payout),
+/// "stake" (a deposit passed on to the GSE), "withdrawal" (same transaction finalizes a stake
+/// withdrawal) or "refund" (same transaction refunds a failed deposit).
+model RollupRewardTransfer {
+  transaction_hash  String  @db.Char(66)
+  log_index         Int
+  rollup_address    String  @db.Char(42)
+  recipient_address String  @db.Char(42)
+  amount            Decimal @db.Decimal(78, 0)
+  block_number      BigInt
+  kind              String  @db.VarChar(16)
+
+  @@id([transaction_hash, log_index])
+  @@index([rollup_address, recipient_address])
+}
+
+/// How far the collector has read each rollup, per stream ("checkpoints" or "transfers"): every
+/// block up to and including block_number is stored.
+model RollupHistoryCursor {
+  rollup_address String   @db.Char(42)
+  stream         String   @db.VarChar(16)
+  block_number   BigInt
+  updated_at     DateTime @default(now()) @updatedAt
+
+  @@id([rollup_address, stream])
+}

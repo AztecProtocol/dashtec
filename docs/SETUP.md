@@ -244,6 +244,23 @@ no metadata row — as of writing, 77 of 104 mainnet providers have one.
 
 **Used by:** indexer-custom
 
+#### Reward history (no configuration)
+
+`rollupRewardsHistory` fills the "Rewards · all rollups since the first one" card on the provider page. It
+reads Ethereum mainnet directly through `rpc.ethereumUrls` and stores, for every rollup since the first one,
+who proposed each checkpoint with which coinbase and what the rollup paid out.
+
+- **First start:** it reads the whole history once, about 1 million RPC calls and 5 to 6 hours with at most 10
+  calls at a time. It resumes after a restart. The card says that the history is not up to date until then.
+- **RPC:** `eth_getLogs` must work back to the first rollup on at least one endpoint. An endpoint that returns
+  no old logs, or that trails the head, is passed over. If none is left, the health check shows the error and
+  nothing is stored as read. Contract reads use recent blocks, so no archive state is needed.
+- **Testnet:** the collector turns itself off on any chain other than Ethereum mainnet, and the card is hidden.
+- **New rollup version:** if `propose()` changes, add its ABI to `src/services/rollupHistory.ts` in
+  `packages/indexer-custom`. Until then its proposals are stored without a coinbase and the card says how many
+  could not be read; the collector reads them again at its next start.
+- **Health:** port 4009 inside the container (`/health`).
+
 ### `ponder`
 
 Configuration for the Ponder blockchain event indexer.

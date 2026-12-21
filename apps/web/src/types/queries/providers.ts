@@ -80,6 +80,11 @@ export type ProviderStatsRow = {
   total_blocks_missed: bigint;
 };
 
+export type NetworkActiveRow = {
+  active_sequencers: bigint;
+  active_staked: bigint;
+};
+
 export type NetworkAggregatesRow = {
   total_sequencers: bigint;
   active_sequencers: bigint;

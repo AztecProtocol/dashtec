@@ -97,6 +97,14 @@ Fetches complete list of validators from Rollup contract and syncs to database.
 - Metrics endpoint: `http://localhost:4001/metrics`
 - Ready check: `http://localhost:4001/ready`
 
+#### RollupRewardsHistoryCollector
+Stores the proposer and coinbase of every checkpoint, and every fee asset transfer, of each rollup since the
+first one. Ethereum mainnet only. No environment variables of its own: it uses `RPC_URLS`. See
+[docs/SETUP.md](../../docs/SETUP.md) for the first backfill.
+
+**Health Check:**
+- Health endpoint: `http://localhost:4009/health`
+
 ## Dependencies
 
 - Uses `@dashtec/database` for database access

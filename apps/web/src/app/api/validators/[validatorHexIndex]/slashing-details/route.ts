@@ -60,7 +60,7 @@ export async function GET(
           tsa.slash_amount,
           tsa.validator_address
         FROM "TallyRoundExecuted" tre
-        INNER JOIN "TallySlashAction" tsa ON tre.round_number = tsa.round_number
+        INNER JOIN "TallySlashAction" tsa ON tre.round_number = tsa.round_number AND tre.rollup_address = tsa.rollup_address
         WHERE tsa.validator_address = ${validatorAddress}
         ORDER BY tre.executed_date DESC
       `

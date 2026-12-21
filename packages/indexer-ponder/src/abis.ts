@@ -9,4 +9,5 @@ export {
   StakingRegistryABI,
   RegistryABI,
   GseABI,
+  ERC20ABI,
 } from '@dashtec/shared-types/abis';

@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { ValidatorPerformance } from '@/types';
+import { isReadyToFinalize, READY_TO_FINALIZE_LABEL, readyToFinalizeHint } from '@/utils/exitReadiness';
 import {
   InformationCircleIcon,
 } from '@heroicons/react/24/outline';
@@ -75,6 +76,7 @@ export const ValidatorTableRow: React.FC<{
     ? validator.migrationStatus
     : validator.status;
   const statusClasses = useStatusColor(displayStatus);
+  const readyToFinalize = isReadyToFinalize(displayStatus, validator.exitableAt);
   const dotClass = statusClasses.dot;
   const textClass = `${statusClasses.bg} ${statusClasses.text}`;
 
@@ -209,10 +211,10 @@ export const ValidatorTableRow: React.FC<{
       {/* Status */}
       <td className="px-6 py-4 whitespace-nowrap text-sm">
         <div className="flex items-center gap-1.5">
-          <Tooltip content={getValidatorStatusDescription(validator.status || '')}>
-            <span className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md cursor-help capitalize ${textClass}`}>
+          <Tooltip content={readyToFinalize ? readyToFinalizeHint(validator.exitableAt!) : getValidatorStatusDescription(validator.status || '')}>
+            <span className={`inline-flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-md cursor-help ${readyToFinalize ? '' : 'capitalize'} ${textClass}`}>
               <span className={`w-2 h-2 rounded-full ${dotClass}`}></span>
-              {displayStatus}
+              {readyToFinalize ? READY_TO_FINALIZE_LABEL : displayStatus}
             </span>
           </Tooltip>
           <RollupVersionTag rollupAddress={validator.rollupAddress} />

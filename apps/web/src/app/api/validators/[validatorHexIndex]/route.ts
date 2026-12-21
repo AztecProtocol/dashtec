@@ -8,6 +8,7 @@ import { getValidatorRewards } from '@/services/rewards/validatorRewards';
 import { fetchValidatorWithPerformance, fetchMigrationStatus, fetchProviderForValidator, checkValidatorInQueue } from '@/services/validator/validatorDetail';
 import { fetchProposalHistory, fetchAttestationHistory, fetchGovernanceVotingHistory, fetchTallyVotingHistory } from '@/services/validator/validatorHistory';
 import { fetchValidatorJourney } from '@/services/validator/validatorJourney';
+import { getExitableAt } from '@/services/validator/exitReadiness';
 
 export const dynamic = 'force-dynamic';
 
@@ -137,6 +138,10 @@ export async function GET(
       journey,
       rollupAddress: ownRollup,
     };
+    if (responseValidator.status?.toLowerCase() === 'exiting') {
+      const exitable = await getExitableAt([{ address: responseValidator.address, rollupAddress: ownRollup }]);
+      responseValidator.exitableAt = exitable.get(responseValidator.address.toLowerCase());
+    }
 
     const { total, details } = benchmark.getResults();
     return NextResponse.json({
