@@ -9,6 +9,7 @@ import {
   GseABI,
   StakingRegistryABI,
   RegistryABI,
+  ERC20ABI,
 } from './src/abis';
 
 /**
@@ -134,6 +135,32 @@ export default createConfig({
       address: config.REGISTRY_CONTRACT_ADDRESS as `0x${string}`,
       abi: RegistryABI,
       startBlock: config.START_BLOCK_REGISTRY ?? config.START_BLOCK,
+    },
+
+    /**
+     * Fee asset (the rollups' reward token)
+     * Events: Transfer, only those sent by an indexed rollup
+     *
+     * Reward claims have no event of their own: the rollup pays them out as
+     * fee-asset transfers, so these transfers are the record of claimed rewards.
+     */
+    FeeAsset: {
+      chain: config.NETWORK_TYPE,
+      address: config.FEE_ASSET_CONTRACT_ADDRESS as `0x${string}`,
+      abi: ERC20ABI,
+      filter: {
+        event: 'Transfer',
+        args: {
+          from: [
+            config.ROLLUP_CONTRACT_ADDRESS as `0x${string}`,
+            ...config.PREVIOUS_ROLLUPS.map((rollup) => rollup.address),
+          ],
+        },
+      },
+      startBlock: Math.min(
+        config.START_BLOCK,
+        ...config.PREVIOUS_ROLLUPS.map((rollup) => rollup.startBlock),
+      ),
     },
   },
 });

@@ -35,7 +35,7 @@ export async function GET(request: NextRequest) {
           SUM(tsa.slash_amount) AS "totalAmount",
           SUM(tsa.slash_amount) AS "executedAmount"
         FROM "TallySlashAction" tsa
-        INNER JOIN "TallyRoundExecuted" tre ON tsa.round_number = tre.round_number
+        INNER JOIN "TallyRoundExecuted" tre ON tsa.round_number = tre.round_number AND tsa.rollup_address = tre.rollup_address
         WHERE tre.rollup_address IN (${Prisma.join(rollupAddresses)})
       `,
 
@@ -79,7 +79,7 @@ export async function GET(request: NextRequest) {
             date_trunc('month', tre.executed_date) AS month,
             SUM(tsa.slash_amount) AS executed_amount
           FROM "TallySlashAction" tsa
-          INNER JOIN "TallyRoundExecuted" tre ON tsa.round_number = tre.round_number
+          INNER JOIN "TallyRoundExecuted" tre ON tsa.round_number = tre.round_number AND tsa.rollup_address = tre.rollup_address
           WHERE tre.executed_date >= NOW() - INTERVAL '12 months'
             AND tre.rollup_address IN (${Prisma.join(rollupAddresses)})
           GROUP BY date_trunc('month', tre.executed_date)
@@ -97,7 +97,7 @@ export async function GET(request: NextRequest) {
     const totalUniqueSlashed = await prisma.$queryRaw<Array<{ count: bigint }>>`
       SELECT COUNT(DISTINCT tsa.validator_address) as count
       FROM "TallySlashAction" tsa
-      INNER JOIN "TallyRoundExecuted" tre ON tsa.round_number = tre.round_number
+      INNER JOIN "TallyRoundExecuted" tre ON tsa.round_number = tre.round_number AND tsa.rollup_address = tre.rollup_address
       WHERE tre.rollup_address IN (${Prisma.join(rollupAddresses)})
     `.then(results => Number(results[0]?.count || 0));
 
@@ -105,7 +105,7 @@ export async function GET(request: NextRequest) {
     const totalSlashEvents = await prisma.$queryRaw<Array<{ count: bigint }>>`
       SELECT COUNT(DISTINCT (tsa.validator_address, tsa.round_number)) as count
       FROM "TallySlashAction" tsa
-      INNER JOIN "TallyRoundExecuted" tre ON tsa.round_number = tre.round_number
+      INNER JOIN "TallyRoundExecuted" tre ON tsa.round_number = tre.round_number AND tsa.rollup_address = tre.rollup_address
       WHERE tre.rollup_address IN (${Prisma.join(rollupAddresses)})
     `.then(results => Number(results[0]?.count || 0));
 

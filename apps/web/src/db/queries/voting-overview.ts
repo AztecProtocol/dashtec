@@ -417,6 +417,7 @@ export async function getSlashingVotingData(rollupAddresses?: string[]) {
       FROM "TallySlashAction" tsa
       INNER JOIN "TallyRoundExecuted" tre
         ON tsa.round_number = tre.round_number
+        AND tsa.rollup_address = tre.rollup_address
       WHERE tsa.executed_at IS NOT NULL
       ${rollupRawFilterTsa}
       ORDER BY tre.executed_date DESC

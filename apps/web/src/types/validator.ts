@@ -138,6 +138,8 @@ export interface Validator {
   journey?: ValidatorJourneyEvent[];
   /** The rollup the sequencer is on; differs from the active one while it hasn't moved. */
   rollupAddress?: string;
+  /** Exiting only: unix seconds from which the withdrawal can be finalized (live from the rollup and Governance). */
+  exitableAt?: number;
 }
 
 export interface ValidatorPerformance extends Validator {

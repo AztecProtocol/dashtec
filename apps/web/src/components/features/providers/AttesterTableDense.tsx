@@ -38,8 +38,8 @@ import { useStatusColors } from '@/hooks/useStatusColor';
 import { AttesterDetail } from './AttesterDetail';
 import { getValidatorLink } from '@/utils/validatorLinks';
 
-type SortField = 'name' | 'status' | 'balance' | 'attestationRate' | 'blockSuccessRate';
-type SortDirection = 'asc' | 'desc';
+export type SortField = 'name' | 'status' | 'balance' | 'attestationRate' | 'blockSuccessRate';
+export type SortDirection = 'asc' | 'desc';
 
 interface AttesterTableDenseProps {
   attesters: ProviderAttester[];
@@ -119,7 +119,7 @@ interface SortableHeaderProps {
   children: React.ReactNode;
 }
 
-const SortableHeader: React.FC<SortableHeaderProps> = ({
+export const SortableHeader: React.FC<SortableHeaderProps> = ({
   field,
   sortField,
   sortDirection,

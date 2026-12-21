@@ -8,6 +8,10 @@ import { ProviderAvatar } from '@/components/ui/ProviderAvatar';
 import { formatBalanceWithUsd } from '@/utils/formatters';
 import { useApp } from '@/context/AppContext';
 import { ProviderRowDetail } from './ProviderRowDetail';
+import type { WindowPerformance } from '@/types/api/providerInsights';
+import { RecentEpochsStrip } from './insights/RecentEpochsStrip';
+import { RateCell } from './insights/RateCell';
+import { FlagBadges } from './insights/FlagBadges';
 
 /** Active-staked cell: amount with individual share-of-network bar. */
 const ActiveStakedCell: React.FC<{
@@ -36,7 +40,7 @@ const ActiveStakedCell: React.FC<{
               className="h-full rounded-full bg-brand-violet/70 dark:bg-accent-purple-light/70"
             />
           </div>
-          <span className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums w-10 text-right">
+          <span className={`text-[10px] tabular-nums w-10 text-right ${sharePct > 10 ? 'font-bold text-violet-600 dark:text-violet-300' : 'text-slate-500 dark:text-slate-400'}`}>
             {sharePct.toFixed(1)}%
           </span>
         </div>
@@ -47,7 +51,7 @@ const ActiveStakedCell: React.FC<{
 
 /**
  * Provider table row — denser layout with extra columns:
- * Provider · Sequencers · Active staked · Commission · ▸
+ * Provider (+ flags) · Sequencers · Active staked · Attestation · Proposals · Recent duties · Slashes · Commission · ▸
  */
 export const ProviderTableRow: React.FC<{
   provider: ProviderListItem;
@@ -55,7 +59,12 @@ export const ProviderTableRow: React.FC<{
   onToggleRow: (identifier: string) => void;
   /** Network-wide active staked total, used as denominator for the share bar. 0 hides the bar. */
   networkActiveStaked?: number;
-}> = ({ provider, isExpanded, onToggleRow, networkActiveStaked = 0 }) => {
+  networkPerformance?: WindowPerformance;
+  colSpan?: number;
+  href?: string;
+  /** render the provider-view cells (performance, slashes, flags) */
+  showInsights?: boolean;
+}> = ({ provider, isExpanded, onToggleRow, networkActiveStaked = 0, networkPerformance, colSpan = 5, href, showInsights = false }) => {
   const { networkConfig: config } = useApp();
   const { stakingTokenSymbol, stakingTokenDecimals } = config ?? {
     stakingTokenSymbol: 'STK',
@@ -89,13 +98,21 @@ export const ProviderTableRow: React.FC<{
               size="md"
             />
             <div className="min-w-0 flex-1">
-              <Link
-                href={`/providers/${encodeURIComponent(provider.identifier)}`}
-                onClick={(e) => e.stopPropagation()}
-                className="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100 hover:text-brand-violet dark:hover:text-accent-purple-light transition-colors"
-              >
-                {provider.metadata.name || `Provider ${provider.identifier}`}
-              </Link>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Link
+                  href={href ?? `/providers/${encodeURIComponent(provider.identifier)}`}
+                  onClick={(e) => e.stopPropagation()}
+                  className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100 hover:text-brand-violet dark:hover:text-accent-purple-light transition-colors"
+                >
+                  {provider.metadata.name || `Provider ${provider.identifier}`}
+                </Link>
+                {showInsights && provider.flags && provider.flags.length > 0 && (
+                  <FlagBadges
+                    flags={provider.flags}
+                    align="start"
+                  />
+                )}
+              </div>
               <div className="flex items-center gap-1 leading-none" onClick={(e) => e.stopPropagation()}>
                 <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                   {provider.admin.slice(0, 6)}…{provider.admin.slice(-4)}
@@ -125,6 +142,29 @@ export const ProviderTableRow: React.FC<{
           />
         </td>
 
+        {showInsights && (<>
+        <td className="px-3 py-2.5">
+          <RateCell rate={provider.performance?.attestationRate} network={networkPerformance?.attestationRate} />
+        </td>
+        <td className="px-3 py-2.5">
+          <RateCell
+            rate={provider.performance?.proposalRate}
+            network={networkPerformance?.proposalRate}
+            sub={provider.performance ? `${provider.performance.missedProposals} missed` : undefined}
+          />
+        </td>
+        <td className="px-3 py-2.5">
+          <RecentEpochsStrip epochs={provider.recentEpochs} />
+        </td>
+        <td className="px-3 py-2.5 text-right tabular-nums text-sm">
+          {provider.performance ? (
+            <span className={provider.performance.slashes > 0 ? 'font-semibold text-red-600 dark:text-red-400' : 'text-slate-400 dark:text-slate-500'}>
+              {provider.performance.slashes}
+            </span>
+          ) : '—'}
+        </td>
+        </>)}
+
         {/* Commission */}
         <td className="px-3 py-2.5 text-right tabular-nums">
           <span className="text-sm font-medium text-slate-900 dark:text-slate-100">
@@ -142,7 +182,7 @@ export const ProviderTableRow: React.FC<{
 
       {isExpanded && (
         <tr>
-          <td colSpan={5} className="p-0">
+          <td colSpan={colSpan} className="p-0">
             <div className="bg-slate-50 dark:bg-slate-900/50 border-t border-slate-200 dark:border-slate-700">
               <ProviderRowDetail providerIdentifier={provider.identifier} />
             </div>

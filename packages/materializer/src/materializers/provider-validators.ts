@@ -95,8 +95,27 @@ export class ProviderValidatorListMaterializer extends BaseMaterializer {
     });
   }
 
-  /** Remove dripped attester from provider validator list. */
+  /**
+   * Remove a dripped attester from the provider validator list, unless the provider still manages it.
+   *
+   * An admin can add the same key more than once and drip the extra copy. Each drip, like each stake,
+   * takes one copy out of the queue, but the list holds one row per (provider, attester). The row stays
+   * while more copies were added than dripped, counted with every event up to and including this drip.
+   * That also covers a staked key: a drip needs a copy in the queue, so a key that was staked as well
+   * was added at least once more than it was dripped.
+   */
   private async handleDrip(row: ProviderAttesterEvent) {
+    const [counts] = await prisma.$queryRaw<Array<{ adds: bigint; drips: bigint }>>`
+      SELECT
+        (SELECT COUNT(*) FROM "ProviderAttester"
+          WHERE "providerIdentifier" = ${row.provider_identifier} AND "attesterAddress" = ${row.attester_address}
+            AND ("blockNumber" < ${row.block_number} OR ("blockNumber" = ${row.block_number} AND "logIndex" <= ${row.log_index}))) AS adds,
+        (SELECT COUNT(*) FROM "ProviderQueueDrip"
+          WHERE "providerIdentifier" = ${row.provider_identifier} AND "attesterAddress" = ${row.attester_address}
+            AND ("blockNumber" < ${row.block_number} OR ("blockNumber" = ${row.block_number} AND "logIndex" <= ${row.log_index}))) AS drips
+    `;
+    if (Number(counts?.adds ?? 0) > Number(counts?.drips ?? 0)) return;
+
     await prisma.materializerProviderValidatorList.deleteMany({
       where: {
         providerIdentifier: row.provider_identifier,

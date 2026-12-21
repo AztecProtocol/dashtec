@@ -3,6 +3,21 @@
  */
 
 import { BaseApiResponse } from './base';
+import type {
+  PerformanceWindow,
+  WindowPerformance,
+  ProviderFlag,
+  WindowCoverage,
+  TrendPoint,
+  ProviderLifecycle,
+  SlashEvent,
+  TakeRateChange,
+  EpochDuties,
+  DutyMark,
+  NetworkWindowSummary,
+  ProviderRewards,
+  ProviderL1Gas,
+} from './providerInsights';
 
 /**
  * Provider metadata
@@ -32,6 +47,11 @@ export interface ProviderListItem {
   totalStaked: number;
   activeStaked: number;
   metadata: ProviderMetadata;
+  window?: PerformanceWindow;
+  performance?: WindowPerformance;
+  flags?: ProviderFlag[];
+  /** last epochs, oldest first; duties of all sequencers combined */
+  recentEpochs?: EpochDuties[];
 }
 
 /**
@@ -70,6 +90,13 @@ export interface ProviderAttester {
   blockSuccessRate: string;
   performanceHistory?: PerformanceHistoryEntry[];
   isInQueue: boolean;
+  windowPerformance?: WindowPerformance;
+  recentDuties?: DutyMark[];
+  splitContract?: string | null;
+  /** Exiting only: unix seconds from which the withdrawal can be finalized (live from the rollup and Governance). */
+  exitableAt?: number;
+  /** Active rollup only: ETH wei paid for this sequencer's proposals in the window. */
+  l1GasWei?: string | null;
 }
 
 /**
@@ -102,6 +129,19 @@ export interface ProviderDetail {
     rollupAddress: string;
     remainingCount: number;
   }>;
+  window?: PerformanceWindow;
+  performance?: WindowPerformance;
+  networkPerformance?: WindowPerformance;
+  flags?: ProviderFlag[];
+  coverage?: WindowCoverage;
+  trend?: TrendPoint[];
+  lifecycle?: ProviderLifecycle;
+  slashEvents?: SlashEvent[];
+  takeRateHistory?: TakeRateChange[];
+  /** Selected rollup, since the first proposal. Null when there is nothing to show or the live read failed. */
+  rewards?: ProviderRewards | null;
+  /** Active rollup only, selected window. */
+  l1Gas?: ProviderL1Gas | null;
 }
 
 /**
@@ -126,6 +166,7 @@ export interface ProvidersApiResponse extends BaseApiResponse {
     totalPages: number;
   };
   aggregates?: ProviderAggregates;
+  network?: NetworkWindowSummary;
 }
 
 /**
